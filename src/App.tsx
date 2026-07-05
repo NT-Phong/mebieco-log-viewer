@@ -1,0 +1,49 @@
+import { HashRouter, Routes, Route, Navigate } from "react-router-dom";
+import { useState } from "react";
+import MainLayout from "./layouts/MainLayout";
+import Logs from "./pages/Logs";
+import Analytics from "./pages/Analytics";
+import Login from "./pages/Login";
+
+function App() {
+  // Real Auth State based on JWT
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(!!localStorage.getItem('mebieco_jwt'));
+
+  return (
+    <HashRouter>
+      <Routes>
+        <Route 
+          path="/login" 
+          element={
+            isAuthenticated ? 
+            <Navigate to="/logs" replace /> : 
+            <Login onLogin={() => setIsAuthenticated(true)} />
+          } 
+        />
+        
+        <Route 
+          path="/" 
+          element={
+            isAuthenticated ? 
+            <MainLayout onLogout={() => {
+              localStorage.removeItem('mebieco_jwt');
+              setIsAuthenticated(false);
+            }} /> : 
+            <Navigate to="/login" replace />
+          }
+        >
+          {/* Index Route auto redirects to Logs */}
+          <Route index element={<Navigate to="/logs" replace />} />
+          
+          <Route path="logs" element={<Logs />} />
+          <Route path="analytics" element={<Analytics />} />
+        </Route>
+        
+        {/* Catch-all route */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </HashRouter>
+  );
+}
+
+export default App;

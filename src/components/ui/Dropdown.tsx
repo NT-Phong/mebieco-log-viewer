@@ -1,0 +1,94 @@
+import { CaretDown, Check } from "@phosphor-icons/react";
+import { useState, useRef, useEffect } from "react";
+
+export interface DropdownOption {
+  value: string;
+  label: string;
+}
+
+interface DropdownProps {
+  label?: string;
+  options: DropdownOption[];
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  className?: string;
+  dropdownAlign?: "left" | "right";
+}
+
+export default function Dropdown({ 
+  label, 
+  options, 
+  value, 
+  onChange, 
+  placeholder = "-- Chọn --",
+  className = "",
+  dropdownAlign = "left"
+}: DropdownProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const selectedOption = options.find((opt) => opt.value === value);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  return (
+    <div ref={containerRef} className={`relative group ${className}`}>
+      
+      {/* Trigger Button */}
+      <button 
+        type="button"
+        onClick={() => setIsOpen(!isOpen)}
+        className={`flex items-center w-full bg-surface-base border border-black/[0.04] rounded-xl px-4 py-2 transition-all duration-300 ease-out outline-none
+          ${isOpen ? 'ring-1 ring-brand-blue/30 bg-white shadow-sm' : 'hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:-translate-y-0.5'}
+        `}
+      >
+        {label && <span className="text-sm font-semibold text-text-muted mr-2">{label}</span>}
+        <span className={`text-sm font-bold truncate flex-1 text-left ${!selectedOption ? 'text-text-muted' : 'text-text-main'}`}>
+          {selectedOption ? selectedOption.label : placeholder}
+        </span>
+        <CaretDown size={12} weight="bold" className={`text-text-muted transition-transform duration-300 ml-3 ${isOpen ? 'rotate-180 text-brand-blue' : 'group-hover:text-text-main'}`} />
+      </button>
+
+      {/* Dropdown Menu */}
+      <div 
+        className={`absolute z-50 mt-2 min-w-[200px] w-max bg-white rounded-xl shadow-volume-panel ring-1 ring-black/[0.08] p-1.5 transition-all duration-200 origin-top
+          ${dropdownAlign === 'right' ? 'right-0' : 'left-0'}
+          ${isOpen ? 'opacity-100 scale-100 translate-y-0 visible' : 'opacity-0 scale-95 -translate-y-2 invisible pointer-events-none'}
+        `}
+      >
+        <div className="max-h-60 overflow-y-auto overflow-x-hidden no-scrollbar flex flex-col gap-0.5">
+          {options.map((opt) => (
+            <button
+              key={opt.value}
+              onClick={() => {
+                onChange(opt.value);
+                setIsOpen(false);
+              }}
+              className={`group flex items-center justify-between w-full text-left px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200
+                ${value === opt.value ? 'bg-brand-blue/10 text-brand-blue font-bold' : 'text-text-main hover:bg-black/5 hover:pl-4 hover:pr-2'}
+              `}
+            >
+              <span className="truncate">{opt.label}</span>
+              {value === opt.value && <Check size={14} weight="bold" className="text-brand-blue shrink-0 ml-3" />}
+            </button>
+          ))}
+          {options.length === 0 && (
+            <div className="px-3 py-3 text-sm text-text-muted text-center italic">Không có dữ liệu</div>
+          )}
+        </div>
+      </div>
+      
+    </div>
+  );
+}

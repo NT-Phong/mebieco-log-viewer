@@ -4,6 +4,7 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { authApi } from "../api/authApi";
 import logoIcon from "../assets/images/logo.svg";
+import ServerSelector from "../components/ui/ServerSelector";
 
 gsap.registerPlugin(useGSAP);
 
@@ -165,8 +166,12 @@ export default function Login({ onLogin }: LoginProps) {
             {step === 1 ? (
               <div className="step-content">
                 <h2 className="text-2xl font-semibold tracking-[-0.02em] mb-2 text-text-main">Chào mừng trở lại</h2>
-                <p className="text-text-muted text-sm mb-8">Vui lòng nhập số điện thoại để tiếp tục</p>
+                <p className="text-text-muted text-sm mb-6">Vui lòng chọn môi trường và nhập số điện thoại</p>
                 
+                <div className="mb-6">
+                  <ServerSelector />
+                </div>
+
                 <form onSubmit={handleRequestOtp} className="flex flex-col gap-6">
                   <div className="flex flex-col gap-2">
                     <label htmlFor="phone" className="text-sm font-medium text-text-muted">

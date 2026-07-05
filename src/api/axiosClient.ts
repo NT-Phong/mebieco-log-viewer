@@ -1,15 +1,16 @@
 import axios from 'axios';
+import { getApiBaseUrl } from '../config/getApiBaseUrl';
 
 const axiosClient = axios.create({
-    baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000',
     headers: {
         'Content-Type': 'application/json',
     },
 });
 
-// Request Interceptor: Attach JWT token to Authorization header
+// Request Interceptor: Attach JWT token to Authorization header and set dynamic baseURL
 axiosClient.interceptors.request.use(
     (config) => {
+        config.baseURL = getApiBaseUrl();
         const token = localStorage.getItem('mebieco_jwt');
         if (token) {
             config.headers.Authorization = `Bearer ${token}`;

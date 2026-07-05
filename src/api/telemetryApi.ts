@@ -17,12 +17,12 @@ export const telemetryApi = {
             isInstalled: true,
             ...(zoneId && zoneId !== "" && { zoneId })
         };
-        const data = await axiosClient.get('/api/v1/devicehub', { params });
+        const data = await axiosClient.get('/api/v1/devicehub', { params }) as any;
         if (data && data.items) return data.items as any[];
         return data as any[]; 
     },
     getHistory: async (params: TelemetryParams) => {
-        const data = await axiosClient.get('/api/v1/device-hubs/telemetry-history', { params });
-        return data as any; // unwrapped
+        const data = await axiosClient.get('/api/v1/device-hubs/telemetry-history', { params }) as any;
+        return data; // unwrapped
     }
 };

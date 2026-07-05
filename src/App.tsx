@@ -1,4 +1,4 @@
-import { HashRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useState } from "react";
 import MainLayout from "./layouts/MainLayout";
 import Logs from "./pages/Logs";
@@ -10,7 +10,7 @@ function App() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(!!localStorage.getItem('mebieco_jwt'));
 
   return (
-    <HashRouter>
+    <BrowserRouter>
       <Routes>
         <Route 
           path="/login" 
@@ -42,7 +42,7 @@ function App() {
         {/* Catch-all route */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </HashRouter>
+    </BrowserRouter>
   );
 }
 

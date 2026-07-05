@@ -39,8 +39,8 @@ axiosClient.interceptors.response.use(
                 console.warn('Unauthorized! Redirecting to login...');
                 localStorage.removeItem('mebieco_jwt');
                 // If we are not already on the login page, redirect
-                if (window.location.hash !== '#/login') {
-                    window.location.hash = '#/login';
+                if (window.location.pathname !== '/login') {
+                    window.location.pathname = '/login';
                 }
             }
 

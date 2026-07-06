@@ -418,7 +418,7 @@ export default function Logs() {
           <div className="flex items-center gap-3">
             <button
               onClick={() => fetchHistory(currentPage, false, true)}
-              disabled={isFetchingCount || isLoading || (!hubFilter && !zoneFilter)}
+              disabled={isFetchingCount || isLoading || !hubFilter}
               className="flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-brand-blue/10 text-brand-blue ring-1 ring-brand-blue/20 shadow-sm transition-all hover:bg-brand-blue/20 hover:shadow-md active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
               title="Tính tổng số log và trang"
             >

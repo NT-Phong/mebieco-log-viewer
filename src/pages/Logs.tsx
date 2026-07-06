@@ -438,7 +438,7 @@ export default function Logs() {
               if (scrolledDown !== isUserScrolling) setIsUserScrolling(scrolledDown);
             }
           }}
-          className="flex-1 bg-surface-base shadow-[inset_0_2px_12px_rgba(0,0,0,0.04)] ring-1 ring-inset ring-black/5 rounded-t-[1.25rem] rounded-b-none p-5 pb-24 font-mono text-[13px] leading-[1.8] overflow-y-auto relative scroll-smooth"
+          className="flex-1 bg-surface-base shadow-[inset_0_2px_12px_rgba(0,0,0,0.04)] ring-1 ring-inset ring-black/5 rounded-t-[1.25rem] rounded-b-none p-5 pb-6 font-mono text-[13px] leading-[1.8] overflow-y-auto relative scroll-smooth"
         >
 
           {isLoading ? (
@@ -569,36 +569,43 @@ export default function Logs() {
             }))}
         </div>
 
-        {/* Floating Pagination */}
-        {/* Floating Pagination */}
+        {/* Integrated Pagination Footer */}
         {(totalPages > 0 || hasNextPage || currentPage > 1) && (
-          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-6 px-4 py-2.5 bg-white/80 backdrop-blur-xl border border-white/20 shadow-[0_8px_30px_rgba(0,0,0,0.12)] ring-1 ring-black/[0.05] rounded-full z-20">
-            <button
-              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-              disabled={currentPage === 1}
-              className="flex items-center justify-center w-8 h-8 rounded-full bg-surface-base text-text-main hover:bg-black/5 hover:text-brand-blue disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-            >
-              <CaretLeft size={16} weight="bold" />
-            </button>
+          <div className="shrink-0 flex items-center justify-between py-3 px-6 bg-white border-t border-black/5 z-10 mx-[-20px] shadow-[0_-4px_24px_rgba(0,0,0,0.02)]">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-text-muted">
+                Phân trang dữ liệu
+              </span>
+            </div>
+            <div className="flex items-center gap-4">
+              <button
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-base text-text-main border border-black/5 hover:bg-black/5 hover:text-brand-blue disabled:opacity-40 disabled:cursor-not-allowed transition-all text-xs font-bold uppercase tracking-wider"
+              >
+                <CaretLeft size={14} weight="bold" />
+                Trước
+              </button>
 
-            <span className="text-xs font-bold text-text-main font-mono tracking-widest flex items-center gap-2">
-              {isTotalCountExact ? (
-                <>{currentPage} <span className="text-text-muted/50 font-normal">/</span> {totalPages}</>
-              ) : (
-                <>Trang {currentPage}</>
-              )}
-            </span>
+              <span className="text-xs font-bold text-text-main font-mono tracking-widest min-w-[80px] text-center">
+                {isTotalCountExact ? (
+                  <>{currentPage} <span className="text-text-muted/50 font-normal">/</span> {totalPages}</>
+                ) : (
+                  <>Trang {currentPage}</>
+                )}
+              </span>
 
-            <button
-              onClick={() => setCurrentPage(p => p + 1)}
-              disabled={!hasNextPage}
-              className="flex items-center justify-center w-8 h-8 rounded-full bg-surface-base text-text-main hover:bg-black/5 hover:text-brand-blue disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-            >
-              <CaretRight size={16} weight="bold" />
-            </button>
+              <button
+                onClick={() => setCurrentPage(p => p + 1)}
+                disabled={!hasNextPage}
+                className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-base text-text-main border border-black/5 hover:bg-black/5 hover:text-brand-blue disabled:opacity-40 disabled:cursor-not-allowed transition-all text-xs font-bold uppercase tracking-wider"
+              >
+                Sau
+                <CaretRight size={14} weight="bold" />
+              </button>
+            </div>
           </div>
         )}
-
       </div>
 
     </div>

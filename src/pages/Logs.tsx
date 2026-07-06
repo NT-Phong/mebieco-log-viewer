@@ -237,7 +237,12 @@ export default function Logs() {
     } finally {
       if (!isPolling) {
         // Small delay to make the transition feel deliberate and smooth (Premium feel)
-        setTimeout(() => setIsLoading(false), 300);
+        setTimeout(() => {
+          setIsLoading(false);
+          setIsFetchingCount(false);
+        }, 300);
+      } else {
+        setIsFetchingCount(false);
       }
     }
   };
@@ -411,21 +416,19 @@ export default function Logs() {
           </div>
 
           <div className="flex items-center gap-3">
-            {!isTotalCountExact && (
-              <button
-                onClick={() => fetchHistory(currentPage, false, true)}
-                disabled={isFetchingCount || isLoading || !hubFilter}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-brand-blue/10 text-brand-blue ring-1 ring-brand-blue/20 shadow-sm transition-all hover:bg-brand-blue/20 hover:shadow-md active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-                title="Tính tổng số log và trang"
-              >
-                {isFetchingCount ? (
-                  <ArrowsClockwise size={14} weight="bold" className="animate-spin" />
-                ) : (
-                  <Calculator size={14} weight="bold" />
-                )}
-                Đếm tổng
-              </button>
-            )}
+            <button
+              onClick={() => fetchHistory(currentPage, false, true)}
+              disabled={isFetchingCount || isLoading || !hubFilter}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-brand-blue/10 text-brand-blue ring-1 ring-brand-blue/20 shadow-sm transition-all hover:bg-brand-blue/20 hover:shadow-md active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+              title="Tính tổng số log và trang"
+            >
+              {isFetchingCount ? (
+                <ArrowsClockwise size={14} weight="bold" className="animate-spin" />
+              ) : (
+                <Calculator size={14} weight="bold" />
+              )}
+              Đếm tổng
+            </button>
 
             <div className="flex bg-black/[0.03] p-1 rounded-lg shadow-input-inner ring-1 ring-black/5">
               <button onClick={() => setViewMode('visual')} className={`px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider rounded-md transition-all ${viewMode === 'visual' ? 'bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] text-text-main ring-1 ring-black/5' : 'text-text-muted hover:text-text-main'}`}>Giao diện</button>

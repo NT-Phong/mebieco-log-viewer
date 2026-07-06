@@ -48,3 +48,12 @@ Before writing any code or generating designs for a task, the agent MUST:
 3. Analyze the user's intent.
 3. Identify the most relevant skill(s) from the list above. **If the task is complex or multi-dimensional, the agent MUST combine and invoke multiple skills simultaneously (e.g., `industrial-brutalist-ui` + `gpt-taste` + `design-taste-frontend`).**
 4. Act as if the user explicitly invoked those skills. The agent will read the corresponding `SKILL.md` files (if needed) and strictly adhere to their combined guidelines during implementation.
+
+## 7. Strict Workflow Protocol
+**Trigger Context:** All tasks that involve coding, fixing bugs, or implementing features.
+**Behavior:** The agent MUST strictly follow this phase-by-phase procedure:
+1. **Analyze & Scope:** When the user presents a problem, first analyze the core issue, define the scope of the request, and thoroughly inspect the relevant code context.
+2. **Plan & Roadmap:** Formulate a detailed, step-by-step implementation plan and phase-by-phase roadmap. Present this plan to the user for approval (using the `implementation_plan.md` artifact).
+3. **Implement:** Once approved, execute the plan precisely according to the defined roadmap.
+4. **Build, Test & Fix:** After implementation, proactively run build commands, check for compilation/IDE errors, and immediately fix any mistakes or regressions introduced during coding.
+5. **Review & Conclude:** Provide a final summary of what was accomplished, highlighting any key decisions made, and conclude the task.

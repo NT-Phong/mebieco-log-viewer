@@ -96,5 +96,18 @@
     display: none;
     -webkit-appearance: none;
   }
+
+  /* Flatpickr Premium Overrides */
+  .flatpickr-calendar {
+    box-shadow: var(--shadow-volume-panel) !important;
+    border: 1px solid rgba(0,0,0,0.04) !important;
+    border-radius: 16px !important;
+    font-family: var(--font-sans) !important;
+    overflow: hidden !important;
+  }
+  .flatpickr-day.selected, .flatpickr-day.startRange, .flatpickr-day.endRange, .flatpickr-day.selected.inRange, .flatpickr-day.startRange.inRange, .flatpickr-day.endRange.inRange {
+    background: var(--color-brand-blue) !important;
+    border-color: var(--color-brand-blue) !important;
+  }
 }
 

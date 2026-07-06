@@ -1,7 +1,10 @@
 import axiosClient from './axiosClient';
 
 export interface TelemetryParams {
-    deviceHubId: string;
+    deviceHubId?: string;
+    deviceId?: string;
+    zoneId?: string;
+    pondId?: string;
     page?: number;
     pageSize?: number;
     orderBy?: string;
@@ -10,12 +13,13 @@ export interface TelemetryParams {
 }
 
 export const telemetryApi = {
-    getDeviceHubs: async (zoneId?: string) => {
+    getDeviceHubs: async (zoneId?: string, searchText?: string) => {
         const params = {
             page: 1,
-            pageSize: 100,
+            pageSize: 20,
             isInstalled: true,
-            ...(zoneId && zoneId !== "" && { zoneId })
+            ...(zoneId && zoneId !== "" && { zoneId }),
+            ...(searchText && searchText.trim() !== "" && { searchText: searchText.trim() })
         };
         const data = await axiosClient.get('/api/v1/devicehub', { params }) as any;
         if (data && data.items) return data.items as any[];

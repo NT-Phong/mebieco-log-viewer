@@ -10,19 +10,6 @@ import { useToast } from "../contexts/ToastContext";
 
 gsap.registerPlugin(useGSAP);
 
-function useDebounce<T>(value: T, delay: number): T {
-  const [debouncedValue, setDebouncedValue] = useState<T>(value);
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedValue(value);
-    }, delay);
-    return () => {
-      clearTimeout(handler);
-    };
-  }, [value, delay]);
-  return debouncedValue;
-}
-
 export default function Logs() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [hubFilter, setHubFilter] = useState("");

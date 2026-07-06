@@ -314,20 +314,20 @@ export default function Logs() {
           </div>
 
           {/* Pill 4: Date Range */}
-          <div className="group flex items-center bg-surface-base border border-black/[0.04] rounded-xl px-4 py-2 transition-all duration-300 hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:-translate-y-0.5 min-w-[340px]">
-            <span className="text-sm font-semibold text-text-muted mr-3">Thời gian:</span>
+          <div className="group flex items-center bg-surface-base border border-black/[0.04] rounded-xl px-4 py-2 transition-all duration-300 hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:-translate-y-0.5">
+            <span className="text-sm font-semibold text-text-muted mr-3 whitespace-nowrap shrink-0">Thời gian:</span>
             <DateTimePicker
               value={startDateFilter}
               onChange={(val) => { setStartDateFilter(val); setCurrentPage(1); }}
               placeholder="Từ ngày"
-              className="w-[125px]"
+              className="w-[140px] md:w-[160px]"
             />
-            <span className="text-text-muted/50 mx-2 font-bold">-</span>
+            <span className="text-text-muted/50 mx-2 font-bold shrink-0">-</span>
             <DateTimePicker
               value={endDateFilter}
               onChange={(val) => { setEndDateFilter(val); setCurrentPage(1); }}
               placeholder="Đến ngày"
-              className="w-[125px]"
+              className="w-[140px] md:w-[160px]"
             />
             {(startDateFilter || endDateFilter) && (
               <button
@@ -336,7 +336,7 @@ export default function Logs() {
                   setEndDateFilter('');
                   setCurrentPage(1);
                 }}
-                className="ml-2 text-brand-orange hover:text-brand-orange/80 transition-colors flex items-center gap-1 bg-brand-orange/10 px-2 py-1 rounded-lg text-xs font-bold"
+                className="ml-2 shrink-0 text-brand-orange hover:text-brand-orange/80 transition-colors flex items-center gap-1 bg-brand-orange/10 px-2 py-1 rounded-lg text-xs font-bold"
                 title="Xóa bộ lọc thời gian (Về Realtime)"
               >
                 <X size={12} weight="bold" /> Reset

@@ -47,6 +47,12 @@ export default function Logs() {
   const [newLogIds, setNewLogIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isFetchingHubs, setIsFetchingHubs] = useState(true);
+  
+  // Pagination & Count States
+  const [hasNextPage, setHasNextPage] = useState(false);
+  const [isTotalCountExact, setIsTotalCountExact] = useState(false);
+  const [isFetchingCount, setIsFetchingCount] = useState(false);
+
   const intervalRef = useRef<any>(null);
   const previousHistoryRef = useRef<any[]>([]);
   const logsContainerRef = useRef<HTMLDivElement>(null);
@@ -121,11 +127,12 @@ export default function Logs() {
   }, []);
 
   // Fetch History Function
-  const fetchHistory = async (page: number = currentPage, isPolling: boolean = false) => {
+  const fetchHistory = async (page: number = currentPage, isPolling: boolean = false, includeTotalCount: boolean = false) => {
     if (isFetchingHubs) return; // Prevent stale requests while hubs are updating
     if (!hubFilter && !zoneFilter) return;
 
-    if (!isPolling) setIsLoading(true);
+    if (!isPolling && !includeTotalCount) setIsLoading(true);
+    if (includeTotalCount) setIsFetchingCount(true);
 
     try {
       // Only apply freeze time logic if we are NOT loading page 1
@@ -139,6 +146,7 @@ export default function Logs() {
         page: page,
         pageSize: 50,
         orderBy: sortFilter === 'desc' ? 'receivedAt desc' : 'receivedAt asc',
+        includeTotalCount: includeTotalCount
       };
 
       const EMPTY_GUID = '00000000-0000-0000-0000-000000000000';
@@ -175,8 +183,10 @@ export default function Logs() {
 
         setHistory(mappedRows);
         if (data.pageNumber !== undefined) setCurrentPage(data.pageNumber);
-        if (data.totalPages !== undefined) setTotalPages(data.totalPages);
-        if (data.totalCount !== undefined) setTotalLogs(data.totalCount);
+        if (data.totalPages !== undefined && data.totalPages !== null) setTotalPages(data.totalPages);
+        if (data.totalCount !== undefined && data.totalCount !== null) setTotalLogs(data.totalCount);
+        setHasNextPage(!!data.hasNextPage);
+        setIsTotalCountExact(!!data.isTotalCountExact);
 
         // Update freezeTime ONLY if we are loading page 1 successfully
         if (page === 1) {
@@ -198,7 +208,12 @@ export default function Logs() {
             }, 10000);
           }
         }
-        previousHistoryRef.current = mappedRows;
+        
+        // If this was a fresh load (not just count polling or auto polling)
+        if (!isPolling && !includeTotalCount) {
+          setNewLogIds([]);
+          previousHistoryRef.current = mappedRows;
+        }
       }
     } catch (error: any) {
       if (error.response?.status === 403) {
@@ -537,7 +552,8 @@ export default function Logs() {
         </div>
 
         {/* Floating Pagination */}
-        {totalPages > 0 && (
+        {/* Floating Pagination */}
+        {(totalPages > 0 || hasNextPage || currentPage > 1) && (
           <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-6 px-4 py-2.5 bg-white/80 backdrop-blur-xl border border-white/20 shadow-[0_8px_30px_rgba(0,0,0,0.12)] ring-1 ring-black/[0.05] rounded-full z-20">
             <button
               onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
@@ -547,13 +563,27 @@ export default function Logs() {
               <CaretLeft size={16} weight="bold" />
             </button>
 
-            <span className="text-xs font-bold text-text-main font-mono tracking-widest">
-              {currentPage} <span className="text-text-muted/50 font-normal">/</span> {totalPages}
+            <span className="text-xs font-bold text-text-main font-mono tracking-widest flex items-center gap-2">
+              {isTotalCountExact ? (
+                <>{currentPage} <span className="text-text-muted/50 font-normal">/</span> {totalPages}</>
+              ) : (
+                <>
+                  Trang {currentPage}
+                  <button 
+                    onClick={() => fetchHistory(currentPage, false, true)}
+                    disabled={isFetchingCount}
+                    className="ml-2 text-[10px] bg-brand-blue/10 text-brand-blue hover:bg-brand-blue/20 px-2 py-0.5 rounded uppercase tracking-wider transition-all disabled:opacity-50"
+                    title="Tính tổng số trang"
+                  >
+                    {isFetchingCount ? "..." : "Đếm tổng"}
+                  </button>
+                </>
+              )}
             </span>
 
             <button
-              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-              disabled={currentPage === totalPages}
+              onClick={() => setCurrentPage(p => p + 1)}
+              disabled={!hasNextPage}
               className="flex items-center justify-center w-8 h-8 rounded-full bg-surface-base text-text-main hover:bg-black/5 hover:text-brand-blue disabled:opacity-40 disabled:cursor-not-allowed transition-all"
             >
               <CaretRight size={16} weight="bold" />

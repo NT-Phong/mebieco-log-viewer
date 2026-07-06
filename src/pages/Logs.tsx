@@ -390,11 +390,6 @@ export default function Logs() {
 
         <div className="px-2 py-1 flex items-center justify-between mb-4 shrink-0">
           <div className="flex items-center gap-4">
-            <div className="flex gap-1.5 hidden md:flex">
-              <div className="w-2.5 h-2.5 rounded-full bg-black/10 shadow-input-inner"></div>
-              <div className="w-2.5 h-2.5 rounded-full bg-black/10 shadow-input-inner"></div>
-              <div className="w-2.5 h-2.5 rounded-full bg-black/10 shadow-input-inner"></div>
-            </div>
             <div className="flex items-center gap-2 border-r border-black/5 pr-4">
               <div className="live-pulse w-2 h-2 rounded-full bg-[#10B981] shadow-[0_0_8px_rgba(16,185,129,0.8)]"></div>
               <span className="font-mono text-[10px] uppercase tracking-[0.15em] font-bold text-text-muted">Live.stream_01</span>

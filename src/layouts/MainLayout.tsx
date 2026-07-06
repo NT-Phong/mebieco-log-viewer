@@ -4,6 +4,7 @@ import { Outlet, NavLink } from "react-router-dom";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import logoIcon from "../assets/images/logo.svg";
+import { useToast } from "../contexts/ToastContext";
 
 gsap.registerPlugin(useGSAP);
 
@@ -14,6 +15,7 @@ interface MainLayoutProps {
 export default function MainLayout({ onLogout }: MainLayoutProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const { showComingSoon } = useToast();
 
   useGSAP(() => {
     const tl = gsap.timeline();
@@ -96,12 +98,12 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
 
         {/* Footer Actions */}
         <div className="p-4 flex flex-col gap-2 border-t border-black/[0.03]">
-          <a href="#" className={`flex items-center ${isCollapsed ? 'justify-center px-0 py-3 mx-2' : 'justify-start px-5 py-3'} text-sm font-medium rounded-xl text-text-muted hover:text-text-main hover:bg-surface-input transition-all duration-300 ease-out`}>
+          <button onClick={showComingSoon} className={`flex items-center ${isCollapsed ? 'justify-center px-0 py-3 mx-2' : 'justify-start px-5 py-3'} text-sm font-medium rounded-xl text-text-muted hover:text-text-main hover:bg-surface-input transition-all duration-300 ease-out`}>
             <div className="flex items-center gap-3 overflow-hidden whitespace-nowrap">
               <Gear size={20} weight="regular" className="shrink-0" />
               {!isCollapsed && <span>Cài đặt</span>}
             </div>
-          </a>
+          </button>
           
           <button 
             onClick={onLogout}

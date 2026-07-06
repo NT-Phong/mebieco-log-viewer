@@ -1,12 +1,14 @@
-import { TrendUp, TrendDown, Lightning, Users, Database, GlobeHemisphereWest, Cpu, ChartLineUp } from "@phosphor-icons/react";
+import { TrendUp, TrendDown, Lightning, Users, Database, GlobeHemisphereWest, Cpu, ChartLineUp, SmileySad } from "@phosphor-icons/react";
 import { useRef } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
+import { useToast } from "../contexts/ToastContext";
 
 gsap.registerPlugin(useGSAP);
 
 export default function Analytics() {
   const containerRef = useRef<HTMLDivElement>(null);
+  const { showComingSoon } = useToast();
 
   useGSAP(() => {
     const tl = gsap.timeline();
@@ -55,10 +57,10 @@ export default function Analytics() {
           </div>
           
           <div className="flex items-center gap-3 mt-auto pt-6">
-             <button className="px-5 py-2.5 rounded-xl text-[11px] font-bold uppercase tracking-[0.1em] text-text-main bg-surface-input ring-1 ring-inset ring-black/5 shadow-sm hover:bg-white hover:shadow-md transition-all active:scale-[0.98]">
+             <button onClick={showComingSoon} className="px-5 py-2.5 rounded-xl text-[11px] font-bold uppercase tracking-[0.1em] text-text-main bg-surface-input ring-1 ring-inset ring-black/5 shadow-sm hover:bg-white hover:shadow-md transition-all active:scale-[0.98]">
                 Xuất Báo cáo
              </button>
-             <button className="px-5 py-2.5 rounded-xl text-[11px] font-bold uppercase tracking-[0.1em] text-white bg-brand-blue shadow-lg shadow-brand-blue/20 hover:bg-blue-700 hover:-translate-y-0.5 transition-all active:scale-[0.98]">
+             <button onClick={showComingSoon} className="px-5 py-2.5 rounded-xl text-[11px] font-bold uppercase tracking-[0.1em] text-white bg-brand-blue shadow-lg shadow-brand-blue/20 hover:bg-blue-700 hover:-translate-y-0.5 transition-all active:scale-[0.98]">
                 Cấu hình Node
              </button>
           </div>
@@ -156,9 +158,10 @@ export default function Analytics() {
               backgroundImage: 'radial-gradient(circle at 50% 50%, #005CE6 1px, transparent 1px)',
               backgroundSize: '20px 20px'
             }}></div>
-            <div className="text-text-muted/60 font-semibold text-sm flex flex-col items-center gap-2">
-              <GlobeHemisphereWest size={32} weight="light" />
-              Bản đồ Phân bổ (Đang cập nhật)
+            <div className="text-text-muted/60 font-semibold text-sm flex flex-col items-center gap-2 relative z-10">
+              <SmileySad size={32} weight="duotone" className="text-text-muted/50 mb-1" />
+              <span className="font-bold">Bản đồ Phân bổ</span>
+              <span className="text-xs font-medium text-text-muted/70">Tính năng này đang trong quá trình nâng cấp</span>
             </div>
           </div>
         </div>

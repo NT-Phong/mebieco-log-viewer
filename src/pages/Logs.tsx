@@ -5,6 +5,7 @@ import { getMyZones } from "../api/zoneApi";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import Dropdown from "../components/ui/Dropdown";
+import { useToast } from "../contexts/ToastContext";
 
 gsap.registerPlugin(useGSAP);
 
@@ -13,6 +14,7 @@ export default function Logs() {
   const [hubFilter, setHubFilter] = useState("");
   const [zoneFilter, setZoneFilter] = useState("");
   const [sortFilter, setSortFilter] = useState("desc");
+  const { showComingSoon } = useToast();
   
   const [hubs, setHubs] = useState<{value: string, label: string}[]>([]);
   const [zones, setZones] = useState<{value: string, label: string}[]>([]);
@@ -187,9 +189,9 @@ export default function Logs() {
           />
 
           {/* Pill 2: Device ID */}
-          <div className="group relative flex items-center bg-surface-base border border-black/[0.04] rounded-xl px-4 py-2 transition-all duration-300 hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:-translate-y-0.5 focus-within:bg-white focus-within:ring-1 focus-within:ring-brand-blue/30 focus-within:shadow-[0_4px_12px_rgba(0,0,0,0.03)] focus-within:-translate-y-0.5">
+          <div onClick={showComingSoon} className="group relative flex items-center bg-surface-base border border-black/[0.04] rounded-xl px-4 py-2 transition-all duration-300 hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:-translate-y-0.5 cursor-pointer">
             <span className="text-sm font-semibold text-text-muted mr-2">ID:</span>
-            <input type="text" placeholder="DEV-8839" className="bg-transparent text-sm font-bold text-text-main focus:outline-none w-24 placeholder:text-text-muted/40 placeholder:font-medium" />
+            <input type="text" placeholder="DEV-8839" readOnly className="bg-transparent text-sm font-bold text-text-main focus:outline-none w-24 placeholder:text-text-muted/40 placeholder:font-medium cursor-pointer pointer-events-none" />
           </div>
 
           {/* Pill 3: Zone */}
@@ -202,11 +204,11 @@ export default function Logs() {
           />
 
           {/* Pill 4: Date Range */}
-          <div className="group flex items-center bg-surface-base border border-black/[0.04] rounded-xl px-4 py-2 transition-all duration-300 hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:-translate-y-0.5 focus-within:ring-1 focus-within:ring-brand-blue/30 focus-within:bg-white focus-within:-translate-y-0.5 focus-within:shadow-[0_4px_12px_rgba(0,0,0,0.03)]">
+          <div onClick={showComingSoon} className="group flex items-center bg-surface-base border border-black/[0.04] rounded-xl px-4 py-2 transition-all duration-300 hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:-translate-y-0.5 cursor-pointer">
              <CalendarBlank size={16} weight="bold" className="text-text-muted mx-1" />
-             <input type="date" onClick={(e) => (e.target as HTMLInputElement).showPicker()} className="bg-transparent text-[13px] font-bold text-text-main focus:outline-none w-[115px] cursor-pointer" />
+             <input type="date" readOnly className="bg-transparent text-[13px] font-bold text-text-main focus:outline-none w-[115px] cursor-pointer pointer-events-none text-text-muted/50" value="" />
              <span className="text-text-muted/50 mx-2 font-bold">-</span>
-             <input type="date" onClick={(e) => (e.target as HTMLInputElement).showPicker()} className="bg-transparent text-[13px] font-bold text-text-main focus:outline-none w-[115px] cursor-pointer" />
+             <input type="date" readOnly className="bg-transparent text-[13px] font-bold text-text-main focus:outline-none w-[115px] cursor-pointer pointer-events-none text-text-muted/50" value="" />
           </div>
         </div>
 
@@ -266,7 +268,7 @@ export default function Logs() {
                 <button onClick={() => setViewMode('visual')} className={`px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider rounded-md transition-all ${viewMode === 'visual' ? 'bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] text-text-main ring-1 ring-black/5' : 'text-text-muted hover:text-text-main'}`}>Giao diện</button>
                 <button onClick={() => setViewMode('raw')} className={`px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider rounded-md transition-all ${viewMode === 'raw' ? 'bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] text-text-main ring-1 ring-black/5' : 'text-text-muted hover:text-text-main'}`}>JSON Thô</button>
              </div>
-             <button className="group flex items-center gap-1.5 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.15em] rounded-lg bg-surface-input ring-1 ring-inset ring-black/5 text-text-main shadow-sm transition-all duration-300 hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.05)] active:scale-[0.97]">
+             <button onClick={showComingSoon} className="group flex items-center gap-1.5 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.15em] rounded-lg bg-surface-input ring-1 ring-inset ring-black/5 text-text-main shadow-sm transition-all duration-300 hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.05)] active:scale-[0.97]">
                Xuất Nhật ký
                <ArrowRight size={12} weight="bold" className="transition-transform duration-300 group-hover:translate-x-1" />
              </button>

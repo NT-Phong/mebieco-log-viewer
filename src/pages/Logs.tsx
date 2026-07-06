@@ -46,6 +46,7 @@ export default function Logs() {
   const [viewMode, setViewMode] = useState<'visual' | 'raw'>('raw');
   const [newLogIds, setNewLogIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isFetchingHubs, setIsFetchingHubs] = useState(true);
   const intervalRef = useRef<any>(null);
   const previousHistoryRef = useRef<any[]>([]);
   const logsContainerRef = useRef<HTMLDivElement>(null);

@@ -82,9 +82,11 @@ export default function Logs() {
 
           // Check and reset hubFilter if it's no longer valid in the new list
           setHubFilter(prev => {
+            if (prev === "") return ""; // Do not auto-select if user hasn't chosen one
+
             if (mappedHubs.length > 0) {
               const isValid = mappedHubs.some(h => h.value === prev);
-              const nextVal = isValid ? prev : mappedHubs[0].value;
+              const nextVal = isValid ? prev : "";
               if (nextVal !== prev) setCurrentPage(1);
               return nextVal;
             }
@@ -263,7 +265,16 @@ export default function Logs() {
             <Funnel size={16} weight="bold" /> Lọc
           </span>
 
-          {/* Pill 1: Hub (Required) */}
+          {/* Pill 1: Zone */}
+          <Dropdown
+            label="Zone:"
+            options={zones.length > 0 ? zones : [{ value: zoneFilter, label: "Đang tải..." }]}
+            value={zoneFilter}
+            onChange={(val) => { setZoneFilter(val); setCurrentPage(1); }}
+            placeholder="Tất cả"
+          />
+
+          {/* Pill 2: Hub (Required) */}
           <Dropdown
             label="Tủ:"
             options={hubs.length > 0 ? hubs : [{ value: hubFilter, label: "Đang tải..." }]}
@@ -272,7 +283,7 @@ export default function Logs() {
             placeholder="-- Chọn --"
           />
 
-          {/* Pill 2: Keyword Search */}
+          {/* Pill 3: Keyword Search */}
           <div className="group relative flex items-center bg-surface-base border border-black/[0.04] rounded-xl px-4 py-2 transition-all duration-300 hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:-translate-y-0.5">
             <span className="text-sm font-semibold text-text-muted mr-2">Tìm tủ:</span>
             <input
@@ -283,15 +294,6 @@ export default function Logs() {
               className="bg-transparent text-sm font-bold text-text-main focus:outline-none w-32 placeholder:text-text-muted/40 placeholder:font-medium"
             />
           </div>
-
-          {/* Pill 3: Zone */}
-          <Dropdown
-            label="Zone:"
-            options={zones.length > 0 ? zones : [{ value: zoneFilter, label: "Đang tải..." }]}
-            value={zoneFilter}
-            onChange={(val) => { setZoneFilter(val); setCurrentPage(1); }}
-            placeholder="Tất cả"
-          />
 
           {/* Pill 4: Date Range */}
           <div className="group flex items-center bg-surface-base border border-black/[0.04] rounded-xl px-4 py-2 transition-all duration-300 hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:-translate-y-0.5 min-w-[340px]">

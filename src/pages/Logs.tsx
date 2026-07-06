@@ -29,12 +29,12 @@ export default function Logs() {
   // Compute Analytics from the latest packet
   const latestData = history[0]?.data?.Data || [];
   const totalDevices = latestData.length;
-  const runningCount = latestData.filter((d: any) => d.Status === 1).length;
-  const faultCount = latestData.filter((d: any) => d.Status === 3).length;
-  const stoppedCount = latestData.filter((d: any) => d.Status === 0).length;
+  const runningCount = latestData.filter((d: any) => d.Status === 1 || d.Status === 'ON').length;
+  const faultCount = latestData.filter((d: any) => d.Status === 3 || d.Status === 'ERR' || d.Status === 'FAULT').length;
+  const stoppedCount = latestData.filter((d: any) => d.Status === 0 || d.Status === 'OFF').length;
 
   const displayHistory = statusFilter === 'fault' 
-    ? history.filter(h => h.data?.Data?.some((d: any) => d.Status === 3))
+    ? history.filter(h => h.data?.Data?.some((d: any) => d.Status === 3 || d.Status === 'ERR' || d.Status === 'FAULT'))
     : history;
 
   // Fetch Hubs on Mount or Zone Change
@@ -352,13 +352,13 @@ export default function Logs() {
                      let glow = "shadow-inner";
                      let bgCard = "bg-surface-input";
                      
-                     if (device.Status === 1) {
+                     if (device.Status === 1 || device.Status === 'ON') {
                          statusColor = "bg-[#10B981]"; 
                          ringColor = "ring-[#10B981]/30";
                          textColor = "text-[#10B981]";
                          glow = "shadow-[0_0_8px_rgba(16,185,129,0.4)]";
                          bgCard = "bg-white";
-                     } else if (device.Status === 3) {
+                     } else if (device.Status === 3 || device.Status === 'ERR' || device.Status === 'FAULT') {
                          statusColor = "bg-brand-orange"; 
                          ringColor = "ring-brand-orange/30";
                          textColor = "text-brand-orange";
@@ -371,7 +371,7 @@ export default function Logs() {
                            <div className={`w-2 h-2 rounded-full ${statusColor} ${ringColor} ring-4 ${glow}`}></div>
                            <span className="text-[13px] font-medium text-slate-700 font-sans tracking-tight">{device.DeviceName}</span>
                            <span className={`text-[10px] font-bold uppercase tracking-[0.1em] ${textColor} bg-white shadow-sm ring-1 ring-black/5 px-2 py-1 rounded-md font-mono`}>
-                              {device.Message || "N/A"}
+                              {device.Message || device.Status || "N/A"}
                            </span>
                         </div>
                      )

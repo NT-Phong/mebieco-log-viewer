@@ -438,7 +438,7 @@ export default function Logs() {
               if (scrolledDown !== isUserScrolling) setIsUserScrolling(scrolledDown);
             }
           }}
-          className="flex-1 bg-surface-base shadow-[inset_0_2px_12px_rgba(0,0,0,0.04)] ring-1 ring-inset ring-black/5 rounded-t-[1.25rem] rounded-b-none p-5 pb-20 font-mono text-[13px] leading-[1.8] overflow-y-auto relative scroll-smooth"
+          className="flex-1 bg-surface-base shadow-[inset_0_2px_12px_rgba(0,0,0,0.04)] ring-1 ring-inset ring-black/5 rounded-t-[1.25rem] rounded-b-none p-5 pb-16 font-mono text-[13px] leading-[1.8] overflow-y-auto relative scroll-smooth"
         >
 
           {isLoading ? (
@@ -571,7 +571,7 @@ export default function Logs() {
 
         {/* Floating Pagination */}
         {(totalPages > 0 || hasNextPage || currentPage > 1) && (
-          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-4 px-3 py-1.5 bg-white/80 backdrop-blur-xl border border-white/20 shadow-[0_8px_30px_rgba(0,0,0,0.12)] ring-1 ring-black/[0.05] rounded-full z-20">
+          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-4 px-3 py-1.5 bg-white/80 backdrop-blur-xl border border-white/20 shadow-[0_8px_30px_rgba(0,0,0,0.12)] ring-1 ring-black/[0.05] rounded-full z-20">
             <button
               onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
               disabled={currentPage === 1}

@@ -463,110 +463,165 @@ export default function Logs() {
             </div>
           ) : viewMode === 'raw' ? (
             <div className="text-[12px] font-mono leading-relaxed">
-              {displayHistory.map((item, index) => {
-                const isNew = newLogIds.includes(item.timestamp);
-                const time = new Date(item.timestamp || item.receivedAt).toLocaleTimeString('vi-VN');
+              {(() => {
+                let lastDateStr = '';
+                return displayHistory.map((item, index) => {
+                  const isNew = newLogIds.includes(item.timestamp);
+                  const logDate = new Date(item.timestamp || item.receivedAt);
+                  const time = logDate.toLocaleTimeString('vi-VN');
 
-                const isLag = item.delayMs > 5000;
-                const flashClass = isLag ? 'animate-log-flash-error' : 'animate-log-flash';
-                const textClass = isNew && isLag ? 'text-rose-500 font-bold' : 'text-slate-600 font-medium';
+                  const currentDateStr = logDate.toLocaleDateString('vi-VN');
+                  const isNewDate = currentDateStr !== lastDateStr;
+                  let dateHeader = null;
 
-                return (
-                  <div key={index} className={`flex flex-col md:flex-row md:items-start gap-4 mb-4 p-4 bg-white rounded-[1rem] shadow-[0_4px_20px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.04] cursor-text ${isNew ? flashClass : 'hover:shadow-[0_8px_30px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 transition-all duration-300 ease-spring'}`}>
+                  if (isNewDate) {
+                    lastDateStr = currentDateStr;
+                    const isToday = new Date().toLocaleDateString('vi-VN') === currentDateStr;
+                    const dateHeaderText = isToday ? `Today (${currentDateStr})` : currentDateStr;
 
-                    {/* Metadata Column */}
-                    <div className="flex flex-row md:flex-col items-center md:items-start gap-3 md:gap-1.5 w-full md:w-32 shrink-0 md:border-r border-black/5 pr-3">
-                      <span className="text-slate-600 font-bold text-[11px] tracking-wider">{time}</span>
-                      <span className="text-[#10B981] font-bold text-[10px] truncate max-w-full uppercase tracking-widest" title={item.iotDeviceId}>{item.iotDeviceId}</span>
-                      <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1 mt-0.5 ${item.delayMs > 5000 ? 'bg-rose-50 text-rose-500 ring-1 ring-rose-200 shadow-sm' : 'bg-surface-input text-text-muted ring-1 ring-black/5 shadow-sm'}`}>
-                        {item.delayMs}ms
-                      </span>
-                      {item.hasWarning && (
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1 mt-0.5 bg-amber-50 text-amber-600 ring-1 ring-amber-200 shadow-sm" title={item.warningMessage}>
-                          ⚠️ CẢNH BÁO
+                    dateHeader = (
+                      <div className="flex items-center gap-4 my-6 first:mt-2 w-full">
+                        <div className="h-px bg-black/5 flex-1"></div>
+                        <span className="text-[10px] font-bold text-text-muted uppercase tracking-widest bg-surface-base px-2">
+                          {dateHeaderText}
                         </span>
-                      )}
-                    </div>
+                        <div className="h-px bg-black/5 flex-1"></div>
+                      </div>
+                    );
+                  }
 
-                    {/* Core JSON Payload */}
-                    <div className="flex-1 break-all md:break-words whitespace-pre-wrap md:mt-1 text-[11.5px] leading-[1.6]">
-                      <span className={textClass}>{JSON.stringify(item.rawPacket)}</span>
-                    </div>
+                  const isLag = item.delayMs > 5000;
+                  const flashClass = isLag ? 'animate-log-flash-error' : 'animate-log-flash';
+                  const textClass = isNew && isLag ? 'text-rose-500 font-bold' : 'text-slate-600 font-medium';
 
-                  </div>
-                )
-              })}
+                  return (
+                    <div key={index}>
+                      {dateHeader}
+                      <div className={`flex flex-col md:flex-row md:items-start gap-4 mb-4 p-4 bg-white rounded-[1rem] shadow-[0_4px_20px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.04] cursor-text ${isNew ? flashClass : 'hover:shadow-[0_8px_30px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 transition-all duration-300 ease-spring'}`}>
+
+                        {/* Metadata Column */}
+                        <div className="flex flex-row md:flex-col items-center md:items-start gap-3 md:gap-1.5 w-full md:w-32 shrink-0 md:border-r border-black/5 pr-3">
+                          <span className="text-slate-600 font-bold text-[11px] tracking-wider">{time}</span>
+                          <span className="text-[#10B981] font-bold text-[10px] truncate max-w-full uppercase tracking-widest" title={item.iotDeviceId}>{item.iotDeviceId}</span>
+                          <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1 mt-0.5 ${item.delayMs > 5000 ? 'bg-rose-50 text-rose-500 ring-1 ring-rose-200 shadow-sm' : 'bg-surface-input text-text-muted ring-1 ring-black/5 shadow-sm'}`}>
+                            {item.delayMs}ms
+                          </span>
+                          {item.hasWarning && (
+                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1 mt-0.5 bg-amber-50 text-amber-600 ring-1 ring-amber-200 shadow-sm" title={item.warningMessage}>
+                              ⚠️ CẢNH BÁO
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Core JSON Payload */}
+                        <div className="flex-1 break-all md:break-words whitespace-pre-wrap md:mt-1 text-[11.5px] leading-[1.6]">
+                          <span className={textClass}>{JSON.stringify(item.rawPacket)}</span>
+                        </div>
+
+                      </div>
+                    </div>
+                  )
+                });
+              })()}
             </div>
           ) : (
-            displayHistory.map((item, index) => {
-              const time = new Date(item.timestamp || item.receivedAt).toLocaleTimeString('vi-VN');
-              const isLag = item.delayMs > 5000;
-              const statusList = item.childDevices || [];
-              const isNew = newLogIds.includes(item.timestamp);
-              const flashClass = isLag ? 'animate-log-flash-error' : 'animate-log-flash';
+            (() => {
+              let lastDateStr = '';
+              return displayHistory.map((item, index) => {
+                const logDate = new Date(item.timestamp || item.receivedAt);
+                const time = logDate.toLocaleTimeString('vi-VN');
+                const isLag = item.delayMs > 5000;
+                const statusList = item.childDevices || [];
+                const isNew = newLogIds.includes(item.timestamp);
+                const flashClass = isLag ? 'animate-log-flash-error' : 'animate-log-flash';
 
-              return (
-                <div key={index} className={`flex flex-col md:flex-row md:items-center gap-4 md:gap-6 py-4 px-5 mb-4 bg-white rounded-[1rem] shadow-[0_4px_20px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.04] group cursor-default ${isNew ? flashClass : 'hover:shadow-[0_8px_30px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 transition-all duration-300 ease-spring'}`}>
-                  {/* Time & Network Status */}
-                  <div className="flex items-center justify-between md:justify-start gap-4 w-full md:w-32 shrink-0 border-b md:border-b-0 md:border-r border-black/5 pb-3 md:pb-0 md:pr-4">
-                    <span className="text-text-muted font-mono font-bold tracking-wide text-sm">{time}</span>
-                    {isLag ? (
-                      <span className="flex items-center justify-center w-8 h-8 rounded-full bg-rose-50 text-rose-500 shadow-sm ring-1 ring-rose-100" title={`Độ trễ mạng: ${item.delayMs}ms`}>
-                        <WarningCircle size={20} weight="fill" />
+                const currentDateStr = logDate.toLocaleDateString('vi-VN');
+                const isNewDate = currentDateStr !== lastDateStr;
+                let dateHeader = null;
+
+                if (isNewDate) {
+                  lastDateStr = currentDateStr;
+                  const isToday = new Date().toLocaleDateString('vi-VN') === currentDateStr;
+                  const dateHeaderText = isToday ? `Today (${currentDateStr})` : currentDateStr;
+
+                  dateHeader = (
+                    <div className="flex items-center gap-4 my-6 first:mt-2 w-full">
+                      <div className="h-px bg-black/5 flex-1"></div>
+                      <span className="text-[10px] font-bold text-text-muted uppercase tracking-widest bg-surface-base px-2">
+                        {dateHeaderText}
                       </span>
-                    ) : (
-                      <span className="flex items-center justify-center w-8 h-8 rounded-full bg-[#10B981]/10 text-[#10B981] shadow-sm ring-1 ring-[#10B981]/20" title={`Mạng ổn định: ${item.delayMs}ms`}>
-                        <div className="w-2.5 h-2.5 rounded-full bg-[#10B981] shadow-[0_0_8px_rgba(16,185,129,0.5)]"></div>
-                      </span>
-                    )}
-                  </div>
+                      <div className="h-px bg-black/5 flex-1"></div>
+                    </div>
+                  );
+                }
 
-                  {/* Device Details */}
-                  <div className="flex flex-wrap flex-1 gap-3">
-                    {item.hasWarning && (
-                      <div className="w-full mb-1 px-3 py-2 bg-amber-50 rounded-lg ring-1 ring-amber-200 shadow-sm flex items-start gap-2.5">
-                        <WarningCircle size={16} weight="fill" className="text-amber-500 shrink-0 mt-0.5" />
-                        <span className="text-xs text-amber-700 font-medium leading-snug tracking-tight">{item.warningMessage || 'Dữ liệu thiếu thông tin tủ.'}</span>
-                      </div>
-                    )}
-
-                    {statusList.length === 0 && <span className="text-text-muted text-sm font-sans italic">Gói tin không chứa thiết bị</span>}
-
-                    {statusList.map((device: any, i: number) => {
-                      let statusColor = "bg-black/10";
-                      let ringColor = "ring-black/5";
-                      let textColor = "text-text-muted";
-                      let glow = "shadow-inner";
-                      let bgCard = "bg-surface-input";
-
-                      if (device.Status === 1 || device.Status === 'ON') {
-                        statusColor = "bg-[#10B981]";
-                        ringColor = "ring-[#10B981]/30";
-                        textColor = "text-[#10B981]";
-                        glow = "shadow-[0_0_8px_rgba(16,185,129,0.4)]";
-                        bgCard = "bg-white";
-                      } else if (device.Status === 3 || device.Status === 'ERR' || device.Status === 'FAULT') {
-                        statusColor = "bg-brand-orange";
-                        ringColor = "ring-brand-orange/30";
-                        textColor = "text-brand-orange";
-                        glow = "shadow-[0_0_12px_rgba(253,105,0,0.4)] animate-pulse";
-                        bgCard = "bg-brand-orange/5";
-                      }
-
-                      return (
-                        <div key={i} className={`flex items-center gap-3 ${bgCard} ring-1 ring-black/[0.04] px-3 py-2 rounded-xl shadow-sm hover:shadow-md transition-shadow duration-300`}>
-                          <div className={`w-2 h-2 rounded-full ${statusColor} ${ringColor} ring-4 ${glow}`}></div>
-                          <span className="text-[13px] font-medium text-slate-700 font-sans tracking-tight">{device.DeviceName}</span>
-                          <span className={`text-[10px] font-bold uppercase tracking-[0.1em] ${textColor} bg-white shadow-sm ring-1 ring-black/5 px-2 py-1 rounded-md font-mono`}>
-                            {device.Message || device.Status || "N/A"}
+                return (
+                  <div key={index}>
+                    {dateHeader}
+                    <div className={`flex flex-col md:flex-row md:items-center gap-4 md:gap-6 py-4 px-5 mb-4 bg-white rounded-[1rem] shadow-[0_4px_20px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.04] group cursor-default ${isNew ? flashClass : 'hover:shadow-[0_8px_30px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 transition-all duration-300 ease-spring'}`}>
+                      {/* Time & Network Status */}
+                      <div className="flex items-center justify-between md:justify-start gap-4 w-full md:w-32 shrink-0 border-b md:border-b-0 md:border-r border-black/5 pb-3 md:pb-0 md:pr-4">
+                        <span className="text-text-muted font-mono font-bold tracking-wide text-sm">{time}</span>
+                        {isLag ? (
+                          <span className="flex items-center justify-center w-8 h-8 rounded-full bg-rose-50 text-rose-500 shadow-sm ring-1 ring-rose-100" title={`Độ trễ mạng: ${item.delayMs}ms`}>
+                            <WarningCircle size={20} weight="fill" />
                           </span>
-                        </div>
-                      )
-                    })}
+                        ) : (
+                          <span className="flex items-center justify-center w-8 h-8 rounded-full bg-[#10B981]/10 text-[#10B981] shadow-sm ring-1 ring-[#10B981]/20" title={`Mạng ổn định: ${item.delayMs}ms`}>
+                            <div className="w-2.5 h-2.5 rounded-full bg-[#10B981] shadow-[0_0_8px_rgba(16,185,129,0.5)]"></div>
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Device Details */}
+                      <div className="flex flex-wrap flex-1 gap-3">
+                        {item.hasWarning && (
+                          <div className="w-full mb-1 px-3 py-2 bg-amber-50 rounded-lg ring-1 ring-amber-200 shadow-sm flex items-start gap-2.5">
+                            <WarningCircle size={16} weight="fill" className="text-amber-500 shrink-0 mt-0.5" />
+                            <span className="text-xs text-amber-700 font-medium leading-snug tracking-tight">{item.warningMessage || 'Dữ liệu thiếu thông tin tủ.'}</span>
+                          </div>
+                        )}
+
+                        {statusList.length === 0 && <span className="text-text-muted text-sm font-sans italic">Gói tin không chứa thiết bị</span>}
+
+                        {statusList.map((device: any, i: number) => {
+                          let statusColor = "bg-black/10";
+                          let ringColor = "ring-black/5";
+                          let textColor = "text-text-muted";
+                          let glow = "shadow-inner";
+                          let bgCard = "bg-surface-input";
+
+                          if (device.Status === 1 || device.Status === 'ON') {
+                            statusColor = "bg-[#10B981]";
+                            ringColor = "ring-[#10B981]/30";
+                            textColor = "text-[#10B981]";
+                            glow = "shadow-[0_0_8px_rgba(16,185,129,0.4)]";
+                            bgCard = "bg-white";
+                          } else if (device.Status === 3 || device.Status === 'ERR' || device.Status === 'FAULT') {
+                            statusColor = "bg-brand-orange";
+                            ringColor = "ring-brand-orange/30";
+                            textColor = "text-brand-orange";
+                            glow = "shadow-[0_0_12px_rgba(253,105,0,0.4)] animate-pulse";
+                            bgCard = "bg-brand-orange/5";
+                          }
+
+                          return (
+                            <div key={i} className={`flex items-center gap-3 ${bgCard} ring-1 ring-black/[0.04] px-3 py-2 rounded-xl shadow-sm hover:shadow-md transition-shadow duration-300`}>
+                              <div className={`w-2 h-2 rounded-full ${statusColor} ${ringColor} ring-4 ${glow}`}></div>
+                              <span className="text-[13px] font-medium text-slate-700 font-sans tracking-tight">{device.DeviceName}</span>
+                              <span className={`text-[10px] font-bold uppercase tracking-[0.1em] ${textColor} bg-white shadow-sm ring-1 ring-black/5 px-2 py-1 rounded-md font-mono`}>
+                                {device.Message || device.Status || "N/A"}
+                              </span>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              );
-            }))}
+                );
+              });
+            })()
+          )}
         </div>
 
         {/* Floating Pagination */}

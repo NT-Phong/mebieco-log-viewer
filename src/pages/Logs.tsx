@@ -47,7 +47,7 @@ export default function Logs() {
   const [newLogIds, setNewLogIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isFetchingHubs, setIsFetchingHubs] = useState(true);
-  
+
   // Pagination & Count States
   const [hasNextPage, setHasNextPage] = useState(false);
   const [isTotalCountExact, setIsTotalCountExact] = useState(false);
@@ -208,7 +208,7 @@ export default function Logs() {
             }, 10000);
           }
         }
-        
+
         // If this was a fresh load (not just count polling or auto polling)
         if (!isPolling && !includeTotalCount) {
           setNewLogIds([]);
@@ -402,7 +402,7 @@ export default function Logs() {
 
           <div className="flex items-center gap-3">
             {!isTotalCountExact && (
-              <button 
+              <button
                 onClick={() => fetchHistory(currentPage, false, true)}
                 disabled={isFetchingCount || isLoading || !hubFilter}
                 className="flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-brand-blue/10 text-brand-blue ring-1 ring-brand-blue/20 shadow-sm transition-all hover:bg-brand-blue/20 hover:shadow-md active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -483,7 +483,7 @@ export default function Logs() {
                       </span>
                       {item.hasWarning && (
                         <span className="text-[9px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1 mt-0.5 bg-amber-50 text-amber-600 ring-1 ring-amber-200 shadow-sm" title={item.warningMessage}>
-                           ⚠️ CẢNH BÁO
+                          ⚠️ CẢNH BÁO
                         </span>
                       )}
                     </div>
@@ -595,6 +595,9 @@ export default function Logs() {
             >
               <CaretRight size={14} weight="bold" />
             </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

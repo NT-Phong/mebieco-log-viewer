@@ -386,16 +386,18 @@ export default function Logs() {
             </div>
 
             {/* MINI ANALYTICS */}
-            {history.length > 0 && (
-              <div className="flex items-center gap-4 font-mono text-[10px] tracking-widest hidden md:flex">
-                <span className="text-text-muted"><strong className="text-brand-blue text-[12px] mr-1">{totalLogs}</strong> LOG</span>
-                <div className="w-px h-3 bg-black/10 mx-1"></div>
-                <span className="text-text-muted"><strong className="text-text-main text-[11px] mr-1">{totalDevices}</strong> TỔNG</span>
-                <span className="text-[#10B981]"><strong className="text-[#10B981] text-[11px] mr-1">{runningCount}</strong> CHẠY</span>
-                <span className="text-text-muted"><strong className="text-text-main text-[11px] mr-1">{stoppedCount}</strong> DỪNG</span>
-                {faultCount > 0 && <span className="text-brand-orange animate-pulse"><strong className="text-brand-orange text-[11px] mr-1">{faultCount}</strong> LỖI</span>}
-              </div>
-            )}
+            <div className="flex items-center gap-4 font-mono text-[10px] tracking-widest hidden md:flex">
+              {isTotalCountExact && (
+                <>
+                  <span className="text-text-muted"><strong className="text-brand-blue text-[12px] mr-1">{totalLogs}</strong> LOG</span>
+                  <div className="w-px h-3 bg-black/10 mx-1"></div>
+                </>
+              )}
+              <span className="text-text-muted"><strong className="text-text-main text-[11px] mr-1">{totalDevices}</strong> TỔNG</span>
+              <span className="text-[#10B981]"><strong className="text-[#10B981] text-[11px] mr-1">{runningCount}</strong> CHẠY</span>
+              <span className="text-text-muted"><strong className="text-text-main text-[11px] mr-1">{stoppedCount}</strong> DỪNG</span>
+              {faultCount > 0 && <span className="text-brand-orange animate-pulse"><strong className="text-brand-orange text-[11px] mr-1">{faultCount}</strong> LỖI</span>}
+            </div>
           </div>
 
           <div className="flex items-center gap-3">

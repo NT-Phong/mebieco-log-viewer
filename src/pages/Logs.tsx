@@ -132,12 +132,23 @@ export default function Logs() {
         page: page,
         pageSize: 50,
         orderBy: sortFilter === 'desc' ? 'receivedAt desc' : 'receivedAt asc',
-        deviceHubId: hubFilter || '00000000-0000-0000-0000-000000000000',
-        zoneId: zoneFilter || '00000000-0000-0000-0000-000000000000',
-        pondId: '00000000-0000-0000-0000-000000000000',
-        startTime: startDateFilter ? new Date(startDateFilter).toISOString() : '0001-01-01T00:00:00Z',
-        endTime: targetEndTime
       };
+
+      const EMPTY_GUID = '00000000-0000-0000-0000-000000000000';
+
+      if (hubFilter && hubFilter !== EMPTY_GUID) {
+        params.deviceHubId = hubFilter;
+      } else if (zoneFilter && zoneFilter !== EMPTY_GUID) {
+        params.zoneId = zoneFilter;
+      }
+
+      if (startDateFilter) {
+        params.startTime = new Date(startDateFilter).toISOString();
+      }
+
+      if (targetEndTime) {
+        params.endTime = targetEndTime;
+      }
 
       const data = await telemetryApi.getHistory(params);
       if (data && data.items) {

@@ -29,7 +29,17 @@ export default function Logs() {
   const [zoneFilter, setZoneFilter] = useState("");
   const [sortFilter, setSortFilter] = useState("desc");
   const [keyword, setKeyword] = useState("");
-  const debouncedKeyword = useDebounce(keyword, 500);
+  const [debouncedKeyword, setDebouncedKeyword] = useState("");
+
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      if (keyword !== debouncedKeyword) {
+        setDebouncedKeyword(keyword);
+        setCurrentPage(1);
+      }
+    }, 500);
+    return () => clearTimeout(handler);
+  }, [keyword, debouncedKeyword]);
   const [startDateFilter, setStartDateFilter] = useState("");
   const [endDateFilter, setEndDateFilter] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -161,6 +171,10 @@ export default function Logs() {
         params.startTime = new Date(startDateFilter).toISOString();
       }
 
+      if (debouncedKeyword?.trim()) {
+        params.deviceId = debouncedKeyword.trim();
+      }
+
       if (targetEndTime) {
         params.endTime = targetEndTime;
       }
@@ -170,7 +184,8 @@ export default function Logs() {
         const mappedRows = data.items.map((row: any) => ({
           deviceHubId: row.deviceHubId,
           iotDeviceId: row.deviceId, // IoT Gateway ID
-          hubName: row.deviceHubName,
+          hubIotDeviceId: row.hubIotDeviceId,
+          hubName: row.deviceHubName ? `${row.deviceHubName} - ${row.hubIotDeviceId || row.deviceId}` : row.hubIotDeviceId || row.deviceId,
           timestamp: row.timestamp,
           receivedAt: row.receivedAt,
           delayMs: row.delayMilliseconds,
@@ -178,7 +193,7 @@ export default function Logs() {
           childDevices: row.data?.Data ?? [],
           hasWarning: row.hasWarning,
           warningCode: row.warningCode,
-          warningMessage: row.warningMessage
+          warningMessage: row.hasWarning ? (row.warningMessage || "Không tải được thông tin tủ cho bản ghi telemetry này. Dữ liệu telemetry vẫn được trả về.") : null
         }));
 
         setHistory(mappedRows);
@@ -230,7 +245,7 @@ export default function Logs() {
   // Fetch when filters or page change
   useEffect(() => {
     fetchHistory(currentPage);
-  }, [hubFilter, zoneFilter, sortFilter, startDateFilter, endDateFilter, currentPage]);
+  }, [hubFilter, zoneFilter, sortFilter, startDateFilter, endDateFilter, currentPage, debouncedKeyword]);
 
   // Setup Polling (Interval only, no immediate fetch)
   useEffect(() => {
@@ -308,7 +323,7 @@ export default function Logs() {
               type="text"
               placeholder="Tên, mã, ID..."
               value={keyword}
-              onChange={(e) => { setKeyword(e.target.value); setCurrentPage(1); }}
+              onChange={(e) => { setKeyword(e.target.value); }}
               className="bg-transparent text-sm font-bold text-text-main focus:outline-none w-32 placeholder:text-text-muted/40 placeholder:font-medium"
             />
           </div>

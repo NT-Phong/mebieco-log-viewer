@@ -66,6 +66,7 @@ export default function Logs() {
     const fetchHubs = async () => {
       if (debouncedKeyword.trim().length === 1) return;
 
+      setIsFetchingHubs(true);
       try {
         const data = await telemetryApi.getDeviceHubs(zoneFilter, debouncedKeyword);
         if (Array.isArray(data)) {
@@ -92,6 +93,8 @@ export default function Logs() {
         }
       } catch (error) {
         console.error("Failed to fetch hubs", error);
+      } finally {
+        setIsFetchingHubs(false);
       }
     };
     fetchHubs();
@@ -116,6 +119,7 @@ export default function Logs() {
 
   // Fetch History Function
   const fetchHistory = async (page: number = currentPage, isPolling: boolean = false) => {
+    if (isFetchingHubs) return; // Prevent stale requests while hubs are updating
     if (!hubFilter && !zoneFilter) return;
 
     if (!isPolling) setIsLoading(true);

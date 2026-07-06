@@ -167,7 +167,10 @@ export default function Logs() {
           receivedAt: row.receivedAt,
           delayMs: row.delayMilliseconds,
           rawPacket: row.data,
-          childDevices: row.data?.Data ?? []
+          childDevices: row.data?.Data ?? [],
+          hasWarning: row.hasWarning,
+          warningCode: row.warningCode,
+          warningMessage: row.warningMessage
         }));
 
         setHistory(mappedRows);
@@ -445,6 +448,11 @@ export default function Logs() {
                       <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1 mt-0.5 ${item.delayMs > 5000 ? 'bg-rose-50 text-rose-500 ring-1 ring-rose-200 shadow-sm' : 'bg-surface-input text-text-muted ring-1 ring-black/5 shadow-sm'}`}>
                         {item.delayMs}ms
                       </span>
+                      {item.hasWarning && (
+                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1 mt-0.5 bg-amber-50 text-amber-600 ring-1 ring-amber-200 shadow-sm" title={item.warningMessage}>
+                           ⚠️ CẢNH BÁO
+                        </span>
+                      )}
                     </div>
 
                     {/* Core JSON Payload */}
@@ -482,6 +490,13 @@ export default function Logs() {
 
                   {/* Device Details */}
                   <div className="flex flex-wrap flex-1 gap-3">
+                    {item.hasWarning && (
+                      <div className="w-full mb-1 px-3 py-2 bg-amber-50 rounded-lg ring-1 ring-amber-200 shadow-sm flex items-start gap-2.5">
+                        <WarningCircle size={16} weight="fill" className="text-amber-500 shrink-0 mt-0.5" />
+                        <span className="text-xs text-amber-700 font-medium leading-snug tracking-tight">{item.warningMessage || 'Dữ liệu thiếu thông tin tủ.'}</span>
+                      </div>
+                    )}
+
                     {statusList.length === 0 && <span className="text-text-muted text-sm font-sans italic">Gói tin không chứa thiết bị</span>}
 
                     {statusList.map((device: any, i: number) => {

@@ -15,6 +15,13 @@ export const authApi = {
         });
         return data as any; 
     },
+    refreshToken: async (refreshToken: string) => {
+        // Assume endpoint is /api/v1/auth/refresh-token. Change this if the real endpoint differs.
+        const data = await axiosClient.post('/api/v1/auth/refresh-token', { 
+            refreshToken 
+        });
+        return data as any;
+    },
     logout: () => {
         localStorage.removeItem('mebieco_jwt');
         window.location.hash = '#/login';

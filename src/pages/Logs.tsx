@@ -1,4 +1,4 @@
-import { ArrowRight, X, Funnel, ArrowsClockwise, WarningCircle, CaretLeft, CaretRight, Calculator } from "@phosphor-icons/react";
+import { ArrowRight, X, Funnel, ArrowsClockwise, WarningCircle, CaretLeft, CaretRight, Calculator, CaretDown } from "@phosphor-icons/react";
 import { useRef, useState, useEffect } from "react";
 import { telemetryApi } from "../api/telemetryApi";
 import { getMyZones } from "../api/zoneApi";
@@ -7,16 +7,69 @@ import { useGSAP } from "@gsap/react";
 import Dropdown from "../components/ui/Dropdown";
 import { DateTimePicker } from "../components/DateTimePicker";
 import { useToast } from "../contexts/ToastContext";
+import MultiSelectDropdown from "../components/ui/MultiSelectDropdown";
+import JsonTreeViewer from "../components/ui/JsonTreeViewer";
+import { translateTelemetryCode } from "../lib/telemetryHelpers";
+import { useSearchParams } from "react-router-dom";
 
 gsap.registerPlugin(useGSAP);
 
+const getPaginationRange = (current: number, total: number) => {
+  const delta = 1;
+  const range: number[] = [];
+
+  range.push(1);
+
+  const start = Math.max(2, current - delta);
+  const end = Math.min(total - 1, current + delta);
+
+  for (let i = start; i <= end; i++) {
+    range.push(i);
+  }
+
+  if (total > 1) {
+    range.push(total);
+  }
+
+  const rangeWithDots: (number | string)[] = [];
+  let l: number | undefined;
+
+  for (const i of range) {
+    if (l !== undefined) {
+      if (i - l === 2) {
+        rangeWithDots.push(l + 1);
+      } else if (i - l !== 1) {
+        rangeWithDots.push('...');
+      }
+    }
+    rangeWithDots.push(i);
+    l = i;
+  }
+  return rangeWithDots;
+};
+
 export default function Logs() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const containerRef = useRef<HTMLDivElement>(null);
-  const [hubFilter, setHubFilter] = useState("");
-  const [zoneFilter, setZoneFilter] = useState("");
-  const [sortFilter, setSortFilter] = useState("desc");
-  const [keyword, setKeyword] = useState("");
-  const [debouncedKeyword, setDebouncedKeyword] = useState("");
+
+  const [hubFilter, setHubFilter] = useState(searchParams.get("hub") || "");
+  const [zoneFilter, setZoneFilter] = useState(searchParams.get("zone") || "");
+  const [sortFilter, setSortFilter] = useState(searchParams.get("sort") || "desc");
+  const [keyword, setKeyword] = useState(searchParams.get("q") || "");
+
+  const initialCodes = searchParams.get("codes")
+    ? searchParams.get("codes")!.split(',').map(c => isNaN(Number(c)) ? c : Number(c))
+    : [];
+  const [codesFilter, setCodesFilter] = useState<(string | number)[]>(initialCodes);
+
+  const [isValidFilter, setIsValidFilter] = useState<'all' | 'true' | 'false'>((searchParams.get("valid") as any) || 'all');
+  const [debouncedKeyword, setDebouncedKeyword] = useState(searchParams.get("q") || "");
+
+  const [startDateFilter, setStartDateFilter] = useState(searchParams.get("start") || "");
+  const [endDateFilter, setEndDateFilter] = useState(searchParams.get("end") || "");
+  const [currentPage, setCurrentPage] = useState(Number(searchParams.get("page")) || 1);
+  const [statusFilter, setStatusFilter] = useState<'all' | 'fault'>((searchParams.get("status") as any) || 'all');
+  const [viewMode, setViewMode] = useState<'visual' | 'raw'>((searchParams.get("view") as any) || 'raw');
 
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -27,20 +80,90 @@ export default function Logs() {
     }, 500);
     return () => clearTimeout(handler);
   }, [keyword, debouncedKeyword]);
-  const [startDateFilter, setStartDateFilter] = useState("");
-  const [endDateFilter, setEndDateFilter] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
+
+  // Sync state TO URL
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (hubFilter) params.set("hub", hubFilter);
+    if (zoneFilter) params.set("zone", zoneFilter);
+    if (sortFilter !== "desc") params.set("sort", sortFilter);
+    if (debouncedKeyword) params.set("q", debouncedKeyword);
+    if (codesFilter.length > 0) params.set("codes", codesFilter.join(','));
+    if (isValidFilter !== 'all') params.set("valid", isValidFilter);
+    if (startDateFilter) params.set("start", startDateFilter);
+    if (endDateFilter) params.set("end", endDateFilter);
+    if (currentPage > 1) params.set("page", currentPage.toString());
+    if (statusFilter !== 'all') params.set("status", statusFilter);
+    if (viewMode !== 'raw') params.set("view", viewMode);
+
+    setSearchParams(params, { replace: true });
+  }, [
+    hubFilter, zoneFilter, sortFilter, debouncedKeyword,
+    codesFilter, isValidFilter, startDateFilter, endDateFilter,
+    currentPage, statusFilter, viewMode, setSearchParams
+  ]);
+
   const [totalPages, setTotalPages] = useState(1);
   const [totalLogs, setTotalLogs] = useState(0);
   const [freezeTime, setFreezeTime] = useState("");
   const [isUserScrolling, setIsUserScrolling] = useState(false);
-  const { showComingSoon } = useToast();
+  const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
+  const [isFilterExpanded, setIsFilterExpanded] = useState(false);
+  const [isFilterFullyExpanded, setIsFilterFullyExpanded] = useState(false);
+
+  useEffect(() => {
+    let timeout: ReturnType<typeof setTimeout>;
+    if (isFilterExpanded) {
+      timeout = setTimeout(() => setIsFilterFullyExpanded(true), 500);
+    } else {
+      setIsFilterFullyExpanded(false);
+    }
+    return () => clearTimeout(timeout);
+  }, [isFilterExpanded]);
+
+  const { showComingSoon, showToast } = useToast();
+
+  const activeFilterCount = (zoneFilter ? 1 : 0) + (hubFilter ? 1 : 0) + (debouncedKeyword ? 1 : 0) + (startDateFilter || endDateFilter ? 1 : 0) + (codesFilter.length > 0 && !codesFilter.includes("ALL") ? 1 : 0) + (isValidFilter !== 'all' ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0);
+
+  const clearAllFilters = () => {
+    setZoneFilter("");
+    setHubFilter("");
+    setKeyword("");
+    setDebouncedKeyword("");
+    setCodesFilter([]);
+    setStartDateFilter("");
+    setEndDateFilter("");
+    setIsValidFilter("all");
+    setStatusFilter("all");
+    setCurrentPage(1);
+  };
+
+  // Keyboard Shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === '/') {
+        if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') return;
+        e.preventDefault();
+        const searchInput = document.querySelector('input[placeholder="Tên, mã, ID..."]') as HTMLInputElement;
+        if (searchInput) searchInput.focus();
+      } else if (e.key === 'Escape') {
+        const active = document.activeElement as HTMLElement;
+        if (active?.tagName === 'INPUT' || active?.tagName === 'TEXTAREA') {
+          active.blur();
+        } else {
+          setIsFilterDrawerOpen(false);
+          setIsFilterExpanded(false);
+          setIsFilterFullyExpanded(false);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   const [hubs, setHubs] = useState<{ value: string, label: string }[]>([]);
   const [zones, setZones] = useState<{ value: string, label: string }[]>([]);
   const [history, setHistory] = useState<any[]>([]);
-  const [statusFilter, setStatusFilter] = useState<'all' | 'fault'>('all');
-  const [viewMode, setViewMode] = useState<'visual' | 'raw'>('raw');
   const [newLogIds, setNewLogIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isFetchingHubs, setIsFetchingHubs] = useState(true);
@@ -166,13 +289,22 @@ export default function Logs() {
         params.endTime = targetEndTime;
       }
 
+      if (codesFilter.length > 0) {
+        params.codes = codesFilter as number[];
+      }
+      if (isValidFilter === 'true') {
+        params.isValid = true;
+      } else if (isValidFilter === 'false') {
+        params.isValid = false;
+      }
+
       const data = await telemetryApi.getHistory(params);
       if (data && data.items) {
         const mappedRows = data.items.map((row: any) => ({
           deviceHubId: row.deviceHubId,
           iotDeviceId: row.deviceId, // IoT Gateway ID
           hubIotDeviceId: row.hubIotDeviceId,
-          hubName: row.deviceHubName ? `${row.deviceHubName} - ${row.hubIotDeviceId || row.deviceId}` : row.hubIotDeviceId || row.deviceId,
+          hubName: row.deviceHubName ? `${row.deviceHubName} - ${row.hubIotDeviceId || row.deviceId}` : (row.deviceHubId ? (row.hubIotDeviceId || row.deviceId) : "(Không xác định)"),
           timestamp: row.timestamp,
           receivedAt: row.receivedAt,
           delayMs: row.delayMilliseconds,
@@ -180,7 +312,9 @@ export default function Logs() {
           childDevices: row.data?.Data ?? [],
           hasWarning: row.hasWarning,
           warningCode: row.warningCode,
-          warningMessage: row.hasWarning ? (row.warningMessage || "Không tải được thông tin tủ cho bản ghi telemetry này. Dữ liệu telemetry vẫn được trả về.") : null
+          warningMessage: row.hasWarning ? (row.warningMessage || "Không tải được thông tin tủ cho bản ghi telemetry này. Dữ liệu telemetry vẫn được trả về.") : null,
+          code: row.code,
+          isValid: row.isValid
         }));
 
         setHistory(mappedRows);
@@ -237,7 +371,7 @@ export default function Logs() {
   // Fetch when filters or page change
   useEffect(() => {
     fetchHistory(currentPage);
-  }, [hubFilter, zoneFilter, sortFilter, startDateFilter, endDateFilter, currentPage, debouncedKeyword]);
+  }, [hubFilter, zoneFilter, sortFilter, startDateFilter, endDateFilter, currentPage, debouncedKeyword, codesFilter, isValidFilter]);
 
   // Setup Polling (Interval only, no immediate fetch)
   useEffect(() => {
@@ -279,98 +413,201 @@ export default function Logs() {
 
   }, { scope: containerRef });
 
+  useGSAP(() => {
+    if (isFilterDrawerOpen) {
+      gsap.fromTo(
+        ".mobile-filter-sheet",
+        { y: "100%", opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.4, ease: "power3.out" }
+      );
+    }
+  }, { dependencies: [isFilterDrawerOpen], scope: containerRef });
+
   return (
     <div ref={containerRef} className="w-full flex flex-col h-full gap-5 relative z-10">
 
-      {/* Filter Bar (Premium Linear-style Filter Pills) */}
-      <div className="reveal-filter flex flex-col xl:flex-row xl:items-center justify-between gap-4 bg-surface-panel rounded-2xl shadow-sm ring-1 ring-black/[0.04] p-4 px-6 shrink-0 z-10 relative">
+      {/* Premium Filter HUD */}
+      <div className="reveal-filter bg-surface-panel rounded-2xl shadow-sm ring-1 ring-black/[0.04] p-3 px-4 lg:p-4 lg:px-5 shrink-0 z-20 relative flex flex-col transition-all duration-500 ease-spring">
 
-        <div className="flex flex-wrap items-center gap-3 flex-1">
-          <span className="text-xs font-bold uppercase tracking-[0.1em] text-text-muted mr-3 flex items-center gap-2">
-            <Funnel size={16} weight="bold" /> Lọc
-          </span>
+        {/* Top Row (Always Visible) */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 md:gap-3 flex-1">
+            <span className={`text-[10px] md:text-xs font-bold uppercase tracking-[0.1em] text-text-muted mr-1 md:mr-3 flex items-center gap-1.5 md:gap-2 shrink-0 relative ${activeFilterCount > 0 ? 'text-brand-blue' : ''}`}>
+              <Funnel size={14} weight="bold" /> Lọc
+              {activeFilterCount > 0 && (
+                <span className="bg-brand-blue text-white text-[9px] px-1.5 py-0.5 rounded-full min-w-[20px] text-center leading-none flex items-center justify-center -ml-1">
+                  {activeFilterCount}
+                </span>
+              )}
+            </span>
 
-          {/* Pill 1: Zone */}
-          <Dropdown
-            label="Zone:"
-            options={zones.length > 0 ? zones : [{ value: zoneFilter, label: "Đang tải..." }]}
-            value={zoneFilter}
-            onChange={(val) => { setZoneFilter(val); setCurrentPage(1); }}
-            placeholder="Tất cả"
-          />
+            <Dropdown
+              label="Zone:"
+              options={zones.length > 0 ? zones : [{ value: zoneFilter, label: "Đang tải..." }]}
+              value={zoneFilter}
+              onChange={(val) => { setZoneFilter(val); setCurrentPage(1); }}
+              placeholder="Tất cả"
+            />
 
-          {/* Pill 2: Hub (Required) */}
-          <Dropdown
-            label="Tủ:"
-            options={hubs.length > 0 ? hubs : [{ value: hubFilter, label: "Đang tải..." }]}
-            value={hubFilter}
-            onChange={(val) => { setHubFilter(val); setCurrentPage(1); }}
-            placeholder="-- Chọn --"
-          />
+            <Dropdown
+              label="Tủ:"
+              options={hubs.length > 0 ? [{ value: "", label: "Tất cả" }, ...hubs] : [{ value: hubFilter, label: "Đang tải..." }]}
+              value={hubFilter}
+              onChange={(val) => { setHubFilter(val); setCurrentPage(1); }}
+              placeholder="Tất cả"
+            />
 
-          {/* Pill 3: Keyword Search */}
-          <div className="group relative flex items-center bg-surface-base border border-black/[0.04] rounded-xl px-4 py-2 transition-all duration-300 hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:-translate-y-0.5">
-            <span className="text-sm font-semibold text-text-muted mr-2">Tìm tủ:</span>
-            <input
-              type="text"
-              placeholder="Tên, mã, ID..."
-              value={keyword}
-              onChange={(e) => { setKeyword(e.target.value); }}
-              className="bg-transparent text-sm font-bold text-text-main focus:outline-none w-32 placeholder:text-text-muted/40 placeholder:font-medium"
+            <MultiSelectDropdown
+              label="Mã log:"
+              options={[
+                { value: "ALL", label: "Tất cả" },
+                { value: 300, label: "300 - Định kỳ" },
+                { value: 101, label: "101 - Điều khiển Bật/Tắt" },
+                { value: 102, label: "102 - Tạo lịch trình" },
+                { value: 103, label: "103 - Sửa lịch trình" },
+                { value: 104, label: "104 - Xóa lịch trình" },
+                { value: 105, label: "105 - Lưu & chạy lịch" },
+                { value: 111, label: "111 - Tạm dừng lịch" },
+                { value: 112, label: "112 - Tiếp tục lịch" },
+                { value: 501, label: "501 - Cập nhật OTA" },
+                { value: 502, label: "502 - Hỏi phiên bản" },
+                { value: 999, label: "999 - Lệnh Test" }
+              ]}
+              values={codesFilter.length === 0 ? ["ALL"] : codesFilter}
+              onChange={(val) => {
+                let newValues = val;
+                const wasAllSelected = codesFilter.length === 0;
+
+                if (val.includes("ALL") && !wasAllSelected) {
+                  newValues = [];
+                } else if (val.includes("ALL") && val.length > 1) {
+                  newValues = val.filter(v => v !== "ALL");
+                } else if (val.length === 0) {
+                  newValues = [];
+                }
+                setCodesFilter(newValues as (string | number)[]);
+                setCurrentPage(1);
+              }}
+              placeholder="Tất cả"
+            />
+
+            <Dropdown
+              label="Trạng thái:"
+              options={[
+                { value: "all", label: "Tất cả" },
+                { value: "true", label: "Hợp lệ" },
+                { value: "false", label: "Lỗi gói tin" }
+              ]}
+              value={isValidFilter}
+              onChange={(val: any) => { setIsValidFilter(val); setCurrentPage(1); }}
+              placeholder="Tất cả"
             />
           </div>
 
-          {/* Pill 4: Date Range */}
-          <div className="group flex items-center bg-surface-base border border-black/[0.04] rounded-xl px-4 py-2 transition-all duration-300 hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:-translate-y-0.5">
-            <span className="text-sm font-semibold text-text-muted mr-3 whitespace-nowrap shrink-0">Thời gian:</span>
-            <DateTimePicker
-              value={startDateFilter}
-              onChange={(val) => { setStartDateFilter(val); setCurrentPage(1); }}
-              placeholder="Từ ngày"
-              className="w-[140px] md:w-[160px]"
-            />
-            <span className="text-text-muted/50 mx-2 font-bold shrink-0">-</span>
-            <DateTimePicker
-              value={endDateFilter}
-              onChange={(val) => { setEndDateFilter(val); setCurrentPage(1); }}
-              placeholder="Đến ngày"
-              className="w-[140px] md:w-[160px]"
-            />
-            {(startDateFilter || endDateFilter) && (
+          <div className="flex items-center gap-2 shrink-0">
+            {activeFilterCount > 0 && (
               <button
-                onClick={() => {
-                  setStartDateFilter('');
-                  setEndDateFilter('');
-                  setCurrentPage(1);
-                }}
-                className="ml-2 shrink-0 text-brand-orange hover:text-brand-orange/80 transition-colors flex items-center gap-1 bg-brand-orange/10 px-2 py-1 rounded-lg text-xs font-bold"
-                title="Xóa bộ lọc thời gian (Về Realtime)"
+                onClick={clearAllFilters}
+                className="hidden md:flex items-center gap-1.5 px-3 py-2 h-9 md:h-10 text-xs font-bold text-rose-500 hover:text-white hover:bg-rose-500 rounded-xl transition-all duration-300 border border-rose-500/20 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:scale-95 active:translate-y-0"
+                title="Xóa tất cả bộ lọc (Esc)"
               >
-                <X size={12} weight="bold" /> Reset
+                <X size={14} weight="bold" /> Xóa lọc
               </button>
             )}
+            <button onClick={() => { setCurrentPage(1); fetchHistory(1); }} className="flex items-center justify-center w-9 h-9 md:w-10 md:h-10 bg-surface-base text-text-muted rounded-xl border border-black/[0.04] hover:text-brand-blue hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 active:scale-95 active:translate-y-0 transition-all duration-300 group" title="Làm mới">
+              <ArrowsClockwise size={16} weight="bold" className="group-hover:rotate-180 transition-transform duration-500" />
+            </button>
           </div>
         </div>
 
-        {/* Actions Right */}
-        <div className="flex flex-wrap items-center gap-3 xl:pl-5 xl:border-l xl:border-black/5 shrink-0">
-          <Dropdown
-            options={[
-              { value: "desc", label: "Mới nhất" },
-              { value: "asc", label: "Cũ nhất" }
-            ]}
-            value={sortFilter}
-            onChange={(val) => { setSortFilter(val); setCurrentPage(1); }}
-            dropdownAlign="right"
-          />
+        {/* Expandable Area */}
+        <div
+          className="grid transition-[grid-template-rows] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)]"
+          style={{ gridTemplateRows: isFilterExpanded ? '1fr' : '0fr' }}
+        >
+          <div className={isFilterFullyExpanded ? "overflow-visible" : "overflow-hidden"}>
+            <div className="pt-4 border-t border-black/5 mt-4 flex flex-wrap items-center gap-3 md:gap-4">
 
-          <div className="flex bg-surface-base p-1 rounded-xl ring-1 ring-black/5 mx-2">
-            <button onClick={() => setStatusFilter('all')} className={`px-4 py-1.5 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${statusFilter === 'all' ? 'bg-white shadow-sm text-text-main' : 'text-text-muted hover:text-text-main'}`}>Tất cả</button>
-            <button onClick={() => setStatusFilter('fault')} className={`px-4 py-1.5 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${statusFilter === 'fault' ? 'bg-brand-orange shadow-sm text-white' : 'text-text-muted hover:text-brand-orange'}`}>Lỗi</button>
+              <div className="group relative flex items-center bg-surface-base border border-black/[0.04] rounded-xl px-3 py-1.5 md:px-4 md:py-2 transition-all duration-300 hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-black/[0.08]">
+                <svg className="w-3.5 h-3.5 md:w-4 md:h-4 text-text-muted/60 mr-2 md:mr-2.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <input
+                  type="text"
+                  placeholder="Tìm tên tủ, mã, ID..."
+                  value={keyword}
+                  onChange={(e) => { setKeyword(e.target.value); }}
+                  className="bg-transparent text-[11px] md:text-sm font-semibold text-text-main focus:outline-none w-36 md:w-48 placeholder:text-text-muted/40 placeholder:font-medium"
+                />
+                <div className="hidden md:flex items-center justify-center border border-black/[0.08] bg-black/[0.02] text-text-muted/60 rounded px-1.5 py-0.5 text-[9px] font-bold ml-2 shrink-0">/</div>
+              </div>
+
+              <div className="group flex items-center bg-surface-base border border-black/[0.04] rounded-xl px-3 py-1.5 md:px-4 md:py-2 transition-all duration-300 hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:-translate-y-0.5">
+                <span className="text-[11px] md:text-sm font-semibold text-text-muted mr-2 md:mr-3 whitespace-nowrap shrink-0">Thời gian:</span>
+                <DateTimePicker
+                  value={startDateFilter}
+                  onChange={(val) => { setStartDateFilter(val); setCurrentPage(1); }}
+                  placeholder="Từ ngày"
+                  className="w-[120px] md:w-[160px]"
+                />
+                <span className="text-text-muted/50 mx-1.5 md:mx-2 font-bold shrink-0">-</span>
+                <DateTimePicker
+                  value={endDateFilter}
+                  onChange={(val) => { setEndDateFilter(val); setCurrentPage(1); }}
+                  placeholder="Đến ngày"
+                  className="w-[120px] md:w-[160px]"
+                />
+                {(startDateFilter || endDateFilter) && (
+                  <button
+                    onClick={() => {
+                      setStartDateFilter('');
+                      setEndDateFilter('');
+                      setCurrentPage(1);
+                    }}
+                    className="ml-2 shrink-0 text-brand-orange hover:text-brand-orange/80 transition-colors flex items-center gap-1 bg-brand-orange/10 px-2 py-1 rounded-lg text-xs font-bold"
+                    title="Xóa bộ lọc thời gian"
+                  >
+                    <X size={12} weight="bold" /> Reset
+                  </button>
+                )}
+              </div>
+
+              {/* Spacer to push actions to the right */}
+              <div className="flex-1 min-w-[20px]"></div>
+
+              <div className="flex items-center gap-2 md:gap-3 shrink-0">
+                <Dropdown
+                  options={[
+                    { value: "desc", label: "Mới nhất" },
+                    { value: "asc", label: "Cũ nhất" }
+                  ]}
+                  value={sortFilter}
+                  onChange={(val) => { setSortFilter(val); setCurrentPage(1); }}
+                  dropdownAlign="right"
+                />
+                <div className="flex bg-surface-base p-1 rounded-xl ring-1 ring-black/5">
+                  <button onClick={() => { setStatusFilter('all'); setCurrentPage(1); }} className={`px-3 py-1.5 md:px-4 md:py-1.5 text-[10px] md:text-xs font-bold uppercase tracking-wider rounded-lg transition-all duration-300 cursor-pointer active:scale-95 ${statusFilter === 'all' ? 'bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] text-text-main ring-1 ring-black/5' : 'text-text-muted hover:text-text-main hover:bg-black/5'}`}>Tất cả</button>
+                  <button onClick={() => { setStatusFilter('fault'); setCurrentPage(1); }} className={`px-3 py-1.5 md:px-4 md:py-1.5 text-[10px] md:text-xs font-bold uppercase tracking-wider rounded-lg transition-all duration-300 cursor-pointer active:scale-95 ${statusFilter === 'fault' ? 'bg-brand-orange shadow-sm text-white' : 'text-text-muted hover:text-brand-orange hover:bg-brand-orange/10'}`}>Lỗi</button>
+                </div>
+              </div>
+
+            </div>
           </div>
+        </div>
 
-          <button onClick={() => { setCurrentPage(1); fetchHistory(1); }} className="flex items-center justify-center w-10 h-10 bg-surface-base text-text-muted rounded-xl border border-black/[0.04] hover:text-brand-blue hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:-translate-y-0.5 transition-all duration-300 group" title="Làm mới">
-            <ArrowsClockwise size={18} weight="bold" className="group-hover:rotate-180 transition-transform duration-500" />
+        {/* Expand / Collapse Toggle Button (Centered Bottom Edge) */}
+        <div className="absolute -bottom-3.5 left-1/2 -translate-x-1/2 z-30">
+          <button
+            onClick={() => setIsFilterExpanded(!isFilterExpanded)}
+            className="group flex items-center justify-center gap-1.5 px-4 h-7 bg-white rounded-full shadow-[0_4px_12px_rgba(0,0,0,0.06)] ring-1 ring-black/5 text-[9px] font-bold text-text-muted hover:text-text-main hover:ring-black/10 transition-all duration-500 hover:-translate-y-0.5 active:translate-y-0 ease-[cubic-bezier(0.32,0.72,0,1)] uppercase tracking-widest"
+          >
+            {isFilterExpanded ? 'Thu gọn' : 'Xem thêm'}
+            {!isFilterExpanded && ((debouncedKeyword ? 1 : 0) + (startDateFilter || endDateFilter ? 1 : 0) + (isValidFilter !== 'all' ? 1 : 0)) > 0 && (
+              <span className="w-3.5 h-3.5 rounded-full bg-brand-blue text-white flex items-center justify-center text-[8px] font-bold -ml-0.5">
+                {((debouncedKeyword ? 1 : 0) + (startDateFilter || endDateFilter ? 1 : 0) + (isValidFilter !== 'all' ? 1 : 0))}
+              </span>
+            )}
+            <CaretDown size={12} weight="bold" className={`transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${isFilterExpanded ? 'rotate-180' : ''}`} />
           </button>
         </div>
 
@@ -378,7 +615,7 @@ export default function Logs() {
 
 
       {/* Terminal / Log Viewer - High-End HUD */}
-      <div className="reveal-log bg-surface-panel rounded-t-[1.5rem] rounded-b-none shadow-volume-panel ring-1 ring-black/[0.04] pt-5 px-5 flex flex-col flex-1 overflow-hidden relative">
+      <div className="reveal-log bg-surface-panel rounded-t-[1.5rem] rounded-b-none shadow-volume-panel ring-1 ring-black/[0.04] pt-4 px-3 sm:pt-5 sm:px-5 flex flex-col flex-1 overflow-hidden relative">
 
         <div className="px-2 py-1 flex items-center justify-between mb-4 shrink-0">
           <div className="flex items-center gap-4">
@@ -402,11 +639,11 @@ export default function Logs() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <button
               onClick={() => fetchHistory(currentPage, false, true)}
               disabled={isFetchingCount || isLoading || !hubFilter}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-brand-blue/10 text-brand-blue ring-1 ring-brand-blue/20 shadow-sm transition-all hover:bg-brand-blue/20 hover:shadow-md active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 sm:px-3 sm:py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-brand-blue/10 text-brand-blue ring-1 ring-brand-blue/20 shadow-sm transition-all duration-300 hover:bg-brand-blue/20 hover:shadow-md hover:-translate-y-0.5 active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-sm"
               title="Tính tổng số log và trang"
             >
               {isFetchingCount ? (
@@ -414,15 +651,16 @@ export default function Logs() {
               ) : (
                 <Calculator size={14} weight="bold" />
               )}
-              Đếm tổng
+              <span className="hidden sm:inline">Đếm tổng</span>
             </button>
 
-            <div className="flex bg-black/[0.03] p-1 rounded-lg shadow-input-inner ring-1 ring-black/5">
-              <button onClick={() => setViewMode('visual')} className={`px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider rounded-md transition-all ${viewMode === 'visual' ? 'bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] text-text-main ring-1 ring-black/5' : 'text-text-muted hover:text-text-main'}`}>Giao diện</button>
-              <button onClick={() => setViewMode('raw')} className={`px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider rounded-md transition-all ${viewMode === 'raw' ? 'bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] text-text-main ring-1 ring-black/5' : 'text-text-muted hover:text-text-main'}`}>JSON</button>
+            <div className="flex bg-black/[0.03] p-1 rounded-lg shadow-input-inner ring-1 ring-black/5 shrink-0">
+              <button onClick={() => setViewMode('visual')} className={`px-2 py-1 sm:px-2.5 sm:py-1 text-[10px] font-bold uppercase tracking-wider rounded-md transition-all duration-300 cursor-pointer active:scale-95 ${viewMode === 'visual' ? 'bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] text-text-main ring-1 ring-black/5' : 'text-text-muted hover:text-text-main hover:bg-black/5'}`}>Giao diện</button>
+              <button onClick={() => setViewMode('raw')} className={`px-2 py-1 sm:px-2.5 sm:py-1 text-[10px] font-bold uppercase tracking-wider rounded-md transition-all duration-300 cursor-pointer active:scale-95 ${viewMode === 'raw' ? 'bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] text-text-main ring-1 ring-black/5' : 'text-text-muted hover:text-text-main hover:bg-black/5'}`}>JSON</button>
             </div>
-            <button onClick={showComingSoon} className="group flex items-center gap-1.5 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.15em] rounded-lg bg-surface-input ring-1 ring-inset ring-black/5 text-text-main shadow-sm transition-all duration-300 hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.05)] active:scale-[0.97]">
-              Xuất Nhật ký
+
+            <button onClick={showComingSoon} className="group flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2 text-[10px] font-bold uppercase tracking-[0.15em] rounded-lg bg-surface-input ring-1 ring-inset ring-black/5 text-text-main shadow-sm transition-all duration-300 hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.05)] hover:-translate-y-0.5 active:scale-[0.97] cursor-pointer">
+              <span className="hidden sm:inline">Xuất Nhật ký</span>
               <ArrowRight size={12} weight="bold" className="transition-transform duration-300 group-hover:translate-x-1" />
             </button>
           </div>
@@ -438,7 +676,7 @@ export default function Logs() {
               if (scrolledDown !== isUserScrolling) setIsUserScrolling(scrolledDown);
             }
           }}
-          className="flex-1 bg-surface-base shadow-[inset_0_2px_12px_rgba(0,0,0,0.04)] ring-1 ring-inset ring-black/5 rounded-t-[1.25rem] rounded-b-none p-5 pb-16 font-mono text-[13px] leading-[1.8] overflow-y-auto relative scroll-smooth"
+          className="flex-1 bg-surface-base shadow-[inset_0_2px_12px_rgba(0,0,0,0.04)] ring-1 ring-inset ring-black/5 rounded-t-[1.25rem] rounded-b-none p-3 pb-16 sm:p-5 sm:pb-16 font-mono text-[13px] leading-[1.8] overflow-y-auto relative scroll-smooth"
         >
 
           {isLoading ? (
@@ -503,6 +741,16 @@ export default function Logs() {
                         <div className="flex flex-row md:flex-col items-center md:items-start gap-3 md:gap-1.5 w-full md:w-32 shrink-0 md:border-r border-black/5 pr-3">
                           <span className="text-slate-600 font-bold text-[11px] tracking-wider">{time}</span>
                           <span className="text-[#10B981] font-bold text-[10px] truncate max-w-full uppercase tracking-widest" title={item.iotDeviceId}>{item.iotDeviceId}</span>
+
+                          {item.code !== undefined && item.code !== null && (() => {
+                            const codeTrans = translateTelemetryCode(item.code);
+                            return (
+                              <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded font-mono truncate max-w-full ${codeTrans.colorClass}`} title={codeTrans.label}>
+                                CODE: {item.code}
+                              </span>
+                            );
+                          })()}
+
                           <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1 mt-0.5 ${item.delayMs > 5000 ? 'bg-rose-50 text-rose-500 ring-1 ring-rose-200 shadow-sm' : 'bg-surface-input text-text-muted ring-1 ring-black/5 shadow-sm'}`}>
                             {item.delayMs}ms
                           </span>
@@ -514,8 +762,17 @@ export default function Logs() {
                         </div>
 
                         {/* Core JSON Payload */}
-                        <div className="flex-1 break-all md:break-words whitespace-pre-wrap md:mt-1 text-[11.5px] leading-[1.6]">
-                          <span className={textClass}>{JSON.stringify(item.rawPacket)}</span>
+                        <div className="flex-1 break-words md:mt-1 text-[11.5px] leading-[1.6]">
+                          <span
+                            className={`${textClass} cursor-pointer hover:bg-slate-50 hover:shadow-[0_0_0_4px_rgba(248,250,252,1)] active:scale-[0.995] active:bg-slate-100 rounded transition-all duration-200 block`}
+                            title="Click để copy chuỗi JSON"
+                            onClick={() => {
+                              navigator.clipboard.writeText(JSON.stringify(item.rawPacket, null, 2));
+                              showToast("Đã copy chuỗi JSON", "info");
+                            }}
+                          >
+                            {JSON.stringify(item.rawPacket).replace(/,/g, ', ').replace(/:/g, ': ')}
+                          </span>
                         </div>
 
                       </div>
@@ -555,66 +812,108 @@ export default function Logs() {
                   );
                 }
 
+                const codeTrans = translateTelemetryCode(item.code);
+
                 return (
                   <div key={index}>
                     {dateHeader}
-                    <div className={`flex flex-col md:flex-row md:items-center gap-4 md:gap-6 py-4 px-5 mb-4 bg-white rounded-[1rem] shadow-[0_4px_20px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.04] group cursor-default ${isNew ? flashClass : 'hover:shadow-[0_8px_30px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 transition-all duration-300 ease-spring'}`}>
-                      {/* Time & Network Status */}
-                      <div className="flex items-center justify-between md:justify-start gap-4 w-full md:w-32 shrink-0 border-b md:border-b-0 md:border-r border-black/5 pb-3 md:pb-0 md:pr-4">
-                        <span className="text-text-muted font-mono font-bold tracking-wide text-sm">{time}</span>
-                        {isLag ? (
-                          <span className="flex items-center justify-center w-8 h-8 rounded-full bg-rose-50 text-rose-500 shadow-sm ring-1 ring-rose-100" title={`Độ trễ mạng: ${item.delayMs}ms`}>
-                            <WarningCircle size={20} weight="fill" />
-                          </span>
-                        ) : (
-                          <span className="flex items-center justify-center w-8 h-8 rounded-full bg-[#10B981]/10 text-[#10B981] shadow-sm ring-1 ring-[#10B981]/20" title={`Mạng ổn định: ${item.delayMs}ms`}>
-                            <div className="w-2.5 h-2.5 rounded-full bg-[#10B981] shadow-[0_0_8px_rgba(16,185,129,0.5)]"></div>
-                          </span>
-                        )}
+                    <div className={`flex flex-col md:flex-row md:items-start gap-4 md:gap-6 py-4 px-5 mb-4 rounded-[1rem] shadow-[0_4px_20px_rgba(0,0,0,0.03)] ring-1 group ${item.isValid === false ? 'ring-rose-200 bg-rose-50/40' : 'ring-black/[0.04] bg-white'} ${isNew ? flashClass : 'hover:shadow-[0_8px_30px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 transition-all duration-300 ease-spring'}`}>
+
+                      {/* Time, Network, Code */}
+                      <div className="flex flex-col items-start gap-3 w-full md:w-32 shrink-0 border-b md:border-b-0 md:border-r border-black/5 pb-3 md:pb-0 md:pr-4">
+                        <div className="flex items-center justify-between w-full md:justify-start md:gap-4">
+                          <span className="text-text-muted font-mono font-bold tracking-wide text-sm">{time}</span>
+                          {isLag ? (
+                            <span className="flex items-center justify-center w-8 h-8 rounded-full bg-rose-50 text-rose-500 shadow-sm ring-1 ring-rose-100 shrink-0" title={`Độ trễ mạng: ${item.delayMs}ms`}>
+                              <WarningCircle size={20} weight="fill" />
+                            </span>
+                          ) : (
+                            <span className="flex items-center justify-center w-8 h-8 rounded-full bg-[#10B981]/10 text-[#10B981] shadow-sm ring-1 ring-[#10B981]/20 shrink-0" title={`Mạng ổn định: ${item.delayMs}ms`}>
+                              <div className="w-2.5 h-2.5 rounded-full bg-[#10B981] shadow-[0_0_8px_rgba(16,185,129,0.5)]"></div>
+                            </span>
+                          )}
+                        </div>
+                        <div className={`text-[9px] font-bold uppercase tracking-widest px-2 py-1 rounded-md ${codeTrans.colorClass}`}>
+                          {item.code != null ? `${item.code} - ` : ''}{codeTrans.label}
+                        </div>
                       </div>
 
-                      {/* Device Details */}
-                      <div className="flex flex-wrap flex-1 gap-3">
+                      {/* Payload Details */}
+                      <div className="flex flex-col flex-1 gap-3 min-w-0">
                         {item.hasWarning && (
-                          <div className="w-full mb-1 px-3 py-2 bg-amber-50 rounded-lg ring-1 ring-amber-200 shadow-sm flex items-start gap-2.5">
+                          <div className="w-full px-3 py-2 bg-amber-50 rounded-lg ring-1 ring-amber-200 shadow-sm flex items-start gap-2.5">
                             <WarningCircle size={16} weight="fill" className="text-amber-500 shrink-0 mt-0.5" />
                             <span className="text-xs text-amber-700 font-medium leading-snug tracking-tight">{item.warningMessage || 'Dữ liệu thiếu thông tin tủ.'}</span>
                           </div>
                         )}
 
-                        {statusList.length === 0 && <span className="text-text-muted text-sm font-sans italic">Gói tin không chứa thiết bị</span>}
-
-                        {statusList.map((device: any, i: number) => {
-                          let statusColor = "bg-black/10";
-                          let ringColor = "ring-black/5";
-                          let textColor = "text-text-muted";
-                          let glow = "shadow-inner";
-                          let bgCard = "bg-surface-input";
-
-                          if (device.Status === 1 || device.Status === 'ON') {
-                            statusColor = "bg-[#10B981]";
-                            ringColor = "ring-[#10B981]/30";
-                            textColor = "text-[#10B981]";
-                            glow = "shadow-[0_0_8px_rgba(16,185,129,0.4)]";
-                            bgCard = "bg-white";
-                          } else if (device.Status === 3 || device.Status === 'ERR' || device.Status === 'FAULT') {
-                            statusColor = "bg-brand-orange";
-                            ringColor = "ring-brand-orange/30";
-                            textColor = "text-brand-orange";
-                            glow = "shadow-[0_0_12px_rgba(253,105,0,0.4)] animate-pulse";
-                            bgCard = "bg-brand-orange/5";
-                          }
-
-                          return (
-                            <div key={i} className={`flex items-center gap-3 ${bgCard} ring-1 ring-black/[0.04] px-3 py-2 rounded-xl shadow-sm hover:shadow-md transition-shadow duration-300`}>
-                              <div className={`w-2 h-2 rounded-full ${statusColor} ${ringColor} ring-4 ${glow}`}></div>
-                              <span className="text-[13px] font-medium text-slate-700 font-sans tracking-tight">{device.DeviceName}</span>
-                              <span className={`text-[10px] font-bold uppercase tracking-[0.1em] ${textColor} bg-white shadow-sm ring-1 ring-black/5 px-2 py-1 rounded-md font-mono`}>
-                                {device.Message || device.Status || "N/A"}
-                              </span>
+                        {item.isValid === false ? (
+                          <div className="w-full flex flex-col gap-2">
+                            <div className="text-rose-600 font-bold text-sm flex items-center gap-2">
+                              <WarningCircle size={18} weight="bold" />
+                              Lỗi xử lý gói tin
                             </div>
-                          )
-                        })}
+                            {(item.rawPacket?.error || item.rawPacket?.message) && (
+                              <div className="text-rose-700/80 text-xs">{item.rawPacket.error || item.rawPacket.message}</div>
+                            )}
+                            <div className="bg-rose-950 rounded-xl p-3 mt-1 overflow-x-auto shadow-inner">
+                              <pre className="text-[11px] font-mono text-rose-200/90 whitespace-pre-wrap break-all">{item.rawPacket?.rawPayload || JSON.stringify(item.rawPacket, null, 2)}</pre>
+                            </div>
+                          </div>
+                        ) : item.code === 300 || item.code == null ? (
+                          <div className="flex flex-wrap gap-3">
+                            {statusList.length === 0 && <span className="text-text-muted text-sm font-sans italic">Gói tin không chứa thiết bị</span>}
+                            {statusList.map((device: any, i: number) => {
+                              let statusColor = "bg-black/10";
+                              let ringColor = "ring-black/5";
+                              let textColor = "text-text-muted";
+                              let glow = "shadow-inner";
+                              let bgCard = "bg-surface-input";
+
+                              if (device.Status === 1 || device.Status === 'ON') {
+                                statusColor = "bg-[#10B981]";
+                                ringColor = "ring-[#10B981]/30";
+                                textColor = "text-[#10B981]";
+                                glow = "shadow-[0_0_8px_rgba(16,185,129,0.4)]";
+                                bgCard = "bg-white";
+                              } else if (device.Status === 3 || device.Status === 'ERR' || device.Status === 'FAULT') {
+                                statusColor = "bg-brand-orange";
+                                ringColor = "ring-brand-orange/30";
+                                textColor = "text-brand-orange";
+                                glow = "shadow-[0_0_12px_rgba(253,105,0,0.4)] animate-pulse";
+                                bgCard = "bg-brand-orange/5";
+                              }
+
+                              return (
+                                <div key={i} className={`flex items-center gap-3 ${bgCard} ring-1 ring-black/[0.04] px-3 py-2 rounded-xl shadow-sm hover:shadow-md transition-shadow duration-300`}>
+                                  <div className={`w-2 h-2 rounded-full ${statusColor} ${ringColor} ring-4 ${glow}`}></div>
+                                  <span className="text-[13px] font-medium text-slate-700 font-sans tracking-tight">{device.DeviceName}</span>
+                                  <span className={`text-[10px] font-bold uppercase tracking-[0.1em] ${textColor} bg-white shadow-sm ring-1 ring-black/5 px-2 py-1 rounded-md font-mono`}>
+                                    {device.Message || device.Status || "N/A"}
+                                  </span>
+                                </div>
+                              )
+                            })}
+                          </div>
+                        ) : [101, 102, 103, 104, 105, 111, 112, 501, 502, 999].includes(item.code) ? (
+                          <div className="text-sm font-medium text-slate-700 bg-slate-50/50 px-4 py-3 rounded-xl ring-1 ring-slate-100 shadow-sm">
+                            <div className="text-slate-500 font-bold uppercase tracking-wider text-[10px] mb-2 flex items-center gap-1.5">
+                              <ArrowRight size={14} weight="bold" className="text-slate-400" />
+                              Nội dung lệnh (Command Payload)
+                            </div>
+                            {item.rawPacket?.message || item.rawPacket?.command ? (
+                              <div className="font-mono text-[13px] bg-white p-2.5 rounded-lg ring-1 ring-black/5 text-slate-700 break-all">
+                                {item.rawPacket.message || item.rawPacket.command}
+                              </div>
+                            ) : (
+                              <div className="bg-white p-2 rounded-lg ring-1 ring-black/5">
+                                <JsonTreeViewer data={item.rawPacket} />
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <JsonTreeViewer data={item.rawPacket} />
+                        )}
                       </div>
                     </div>
                   </div>
@@ -626,7 +925,7 @@ export default function Logs() {
 
         {/* Floating Pagination */}
         {(totalPages > 0 || hasNextPage || currentPage > 1) && (
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-4 px-3 py-1.5 bg-white/80 backdrop-blur-xl border border-white/20 shadow-[0_8px_30px_rgba(0,0,0,0.12)] ring-1 ring-black/[0.05] rounded-full z-20">
+          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-3 py-1.5 bg-white/80 backdrop-blur-xl border border-white/20 shadow-[0_8px_30px_rgba(0,0,0,0.12)] ring-1 ring-black/[0.05] rounded-full z-20">
             <button
               onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
               disabled={currentPage === 1}
@@ -635,17 +934,35 @@ export default function Logs() {
               <CaretLeft size={14} weight="bold" />
             </button>
 
-            <span className="text-[11px] font-bold text-text-main font-mono tracking-widest flex items-center gap-2">
-              {isTotalCountExact ? (
-                <>{currentPage} <span className="text-text-muted/50 font-normal">/</span> {totalPages}</>
-              ) : (
-                <>Trang {currentPage}</>
-              )}
-            </span>
+            {(() => {
+              const displayTotal = Math.max(totalPages, currentPage + (hasNextPage ? 1 : 0));
+              return (
+                <div className="flex items-center gap-0.5 mx-1">
+                  {getPaginationRange(currentPage, displayTotal).map((page, idx) => (
+                    typeof page === 'number' ? (
+                      <button
+                        key={idx}
+                        onClick={() => setCurrentPage(page)}
+                        className={`flex items-center justify-center min-w-[28px] h-7 px-1 rounded-full text-[11px] font-bold font-mono transition-all duration-300 active:scale-90 ${currentPage === page
+                          ? 'bg-brand-blue text-white shadow-md -translate-y-0.5'
+                          : 'text-text-muted hover:bg-black/5 hover:text-text-main hover:-translate-y-0.5'
+                          }`}
+                      >
+                        {page}
+                      </button>
+                    ) : (
+                      <span key={idx} className="flex items-center justify-center min-w-[20px] text-[11px] font-bold font-mono text-text-muted/50">
+                        ...
+                      </span>
+                    )
+                  ))}
+                </div>
+              );
+            })()}
 
             <button
               onClick={() => setCurrentPage(p => p + 1)}
-              disabled={!hasNextPage}
+              disabled={!hasNextPage && currentPage >= totalPages}
               className="flex items-center justify-center w-7 h-7 rounded-full bg-surface-base text-text-main hover:bg-black/5 hover:text-brand-blue disabled:opacity-40 disabled:cursor-not-allowed transition-all"
             >
               <CaretRight size={14} weight="bold" />
@@ -653,6 +970,169 @@ export default function Logs() {
           </div>
         )}
       </div>
+
+      {/* Mobile Filter Drawer Overlay */}
+      {isFilterDrawerOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm lg:hidden">
+          {/* Dismiss Click Area */}
+          <div className="absolute inset-0" onClick={() => setIsFilterDrawerOpen(false)}></div>
+
+          {/* Drawer Sheet */}
+          <div className="mobile-filter-sheet w-full bg-white rounded-t-[2rem] p-6 pb-8 shadow-volume-panel z-10 relative flex flex-col gap-6 max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-black/5 pb-3">
+              <span className="text-sm font-bold uppercase tracking-wider text-text-main flex items-center gap-2">
+                <Funnel size={16} weight="bold" /> Bộ lọc dữ liệu
+              </span>
+              <button
+                onClick={() => setIsFilterDrawerOpen(false)}
+                className="w-8 h-8 rounded-full bg-surface-input flex items-center justify-center text-text-muted hover:text-text-main"
+              >
+                <X size={16} weight="bold" />
+              </button>
+            </div>
+
+            {/* Filter Content */}
+            <div className="flex flex-col gap-5">
+              {/* Dropdown 1: Zone */}
+              <div className="flex flex-col gap-2">
+                <span className="text-xs font-bold text-text-muted">Khu vực (Zone)</span>
+                <Dropdown
+                  options={zones.length > 0 ? zones : [{ value: zoneFilter, label: "Đang tải..." }]}
+                  value={zoneFilter}
+                  onChange={(val) => { setZoneFilter(val); setCurrentPage(1); }}
+                  placeholder="Tất cả"
+                  className="w-full"
+                />
+              </div>
+
+              {/* Dropdown 2: Hub */}
+              <div className="flex flex-col gap-2">
+                <span className="text-xs font-bold text-text-muted">Tủ thiết bị</span>
+                <Dropdown
+                  options={hubs.length > 0 ? [{ value: "", label: "Tất cả" }, ...hubs] : [{ value: hubFilter, label: "Đang tải..." }]}
+                  value={hubFilter}
+                  onChange={(val) => { setHubFilter(val); setCurrentPage(1); }}
+                  placeholder="Tất cả"
+                  className="w-full"
+                />
+              </div>
+
+              {/* Codes & IsValid */}
+              <div className="flex flex-col sm:flex-row gap-5">
+                <div className="flex flex-col gap-2 flex-1">
+                  <span className="text-xs font-bold text-text-muted">Mã log</span>
+                  <MultiSelectDropdown
+                    options={[
+                      { value: "ALL", label: "Tất cả" },
+                      { value: 300, label: "300 - Định kỳ" },
+                      { value: 101, label: "101 - Điều khiển Bật/Tắt" },
+                      { value: 102, label: "102 - Tạo lịch trình" },
+                      { value: 103, label: "103 - Sửa lịch trình" },
+                      { value: 104, label: "104 - Xóa lịch trình" },
+                      { value: 105, label: "105 - Lưu & chạy lịch" },
+                      { value: 111, label: "111 - Tạm dừng lịch" },
+                      { value: 112, label: "112 - Tiếp tục lịch" },
+                      { value: 501, label: "501 - Cập nhật OTA" },
+                      { value: 502, label: "502 - Hỏi phiên bản" },
+                      { value: 999, label: "999 - Lệnh Test" }
+                    ]}
+                    values={codesFilter.length === 0 ? ["ALL"] : codesFilter}
+                    onChange={(val) => {
+                      let newValues = val;
+                      if (val.includes("ALL") && !codesFilter.includes("ALL")) {
+                        newValues = [];
+                      } else if (val.includes("ALL") && val.length > 1) {
+                        newValues = val.filter(v => v !== "ALL");
+                      } else if (val.length === 0) {
+                        newValues = [];
+                      }
+                      setCodesFilter(newValues as (string | number)[]);
+                      setCurrentPage(1);
+                    }}
+                    placeholder="Tất cả"
+                    className="w-full"
+                  />
+                </div>
+                <div className="flex flex-col gap-2 flex-1">
+                  <span className="text-xs font-bold text-text-muted">Trạng thái gói tin</span>
+                  <Dropdown
+                    options={[
+                      { value: "all", label: "Tất cả" },
+                      { value: "true", label: "Hợp lệ" },
+                      { value: "false", label: "Lỗi gói tin" }
+                    ]}
+                    value={isValidFilter}
+                    onChange={(val: any) => { setIsValidFilter(val); setCurrentPage(1); }}
+                    placeholder="Tất cả"
+                    className="w-full"
+                  />
+                </div>
+              </div>
+
+              {/* Keyword Search */}
+              <div className="flex flex-col gap-2">
+                <span className="text-xs font-bold text-text-muted">Tìm kiếm từ khóa</span>
+                <div className="flex items-center bg-surface-base border border-black/[0.04] rounded-xl px-4 py-2.5">
+                  <input
+                    type="text"
+                    placeholder="Tên, mã, ID..."
+                    value={keyword}
+                    onChange={(e) => setKeyword(e.target.value)}
+                    className="bg-transparent text-sm font-bold text-text-main focus:outline-none w-full placeholder:text-text-muted/40"
+                  />
+                  {keyword && (
+                    <button onClick={() => setKeyword("")} className="text-text-muted hover:text-text-main ml-2">
+                      <X size={14} weight="bold" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Date Pickers */}
+              <div className="flex flex-col gap-2">
+                <span className="text-xs font-bold text-text-muted">Khoảng thời gian</span>
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                  <div className="flex-1 bg-surface-base border border-black/[0.04] rounded-xl px-4 py-2.5">
+                    <DateTimePicker
+                      value={startDateFilter}
+                      onChange={(val) => { setStartDateFilter(val); setCurrentPage(1); }}
+                      placeholder="Từ ngày"
+                    />
+                  </div>
+                  <span className="text-text-muted/40 self-center hidden sm:inline">-</span>
+                  <div className="flex-1 bg-surface-base border border-black/[0.04] rounded-xl px-4 py-2.5">
+                    <DateTimePicker
+                      value={endDateFilter}
+                      onChange={(val) => { setEndDateFilter(val); setCurrentPage(1); }}
+                      placeholder="Đến ngày"
+                    />
+                  </div>
+                </div>
+                {(startDateFilter || endDateFilter) && (
+                  <button
+                    onClick={() => {
+                      setStartDateFilter('');
+                      setEndDateFilter('');
+                      setCurrentPage(1);
+                    }}
+                    className="text-brand-orange hover:text-brand-orange/80 transition-colors flex items-center justify-center gap-1 bg-brand-orange/10 py-2.5 rounded-xl text-xs font-bold w-full mt-1"
+                  >
+                    <X size={12} weight="bold" /> Xóa bộ lọc thời gian
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Apply Button */}
+            <button
+              onClick={() => setIsFilterDrawerOpen(false)}
+              className="w-full bg-brand-blue hover:bg-brand-blue/90 text-white font-semibold py-3.5 px-4 rounded-xl shadow-volume-btn flex items-center justify-center gap-2 mt-4"
+            >
+              Áp dụng bộ lọc
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -35,7 +35,7 @@ export default function Analytics() {
     <div ref={containerRef} className="w-full flex flex-col h-full gap-6 relative z-10 overflow-y-auto pr-2 pb-5">
       
       {/* High-End Page Header */}
-      <div className="reveal-bento flex items-start justify-between shrink-0 mb-4 bg-surface-panel rounded-[2rem] p-8 shadow-volume-panel ring-1 ring-black/[0.04] relative overflow-hidden">
+      <div className="reveal-bento flex flex-col lg:flex-row lg:items-center justify-between shrink-0 mb-4 bg-surface-panel rounded-[2rem] p-6 lg:p-8 shadow-volume-panel ring-1 ring-black/[0.04] relative overflow-hidden gap-6">
         {/* Subtle decorative background for header */}
         <div className="absolute top-0 right-0 w-[400px] h-full bg-gradient-to-l from-brand-blue/[0.03] to-transparent pointer-events-none"></div>
 
@@ -46,21 +46,21 @@ export default function Analytics() {
              </div>
              <span className="text-[10px] font-bold tracking-[0.2em] text-text-muted uppercase">Analytics Hub</span>
           </div>
-          <h1 className="text-4xl font-bold tracking-tighter text-text-main mb-2">Chẩn đoán Hệ thống</h1>
+          <h1 className="text-3xl lg:text-4xl font-bold tracking-tighter text-text-main mb-2">Chẩn đoán Hệ thống</h1>
           <p className="text-sm font-medium text-text-muted max-w-md">Báo cáo hiệu suất, giám sát node và cảnh báo thời gian thực trên toàn cầu.</p>
         </div>
 
-        <div className="flex flex-col items-end justify-between relative z-10">
+        <div className="flex flex-col items-start lg:items-end justify-between relative z-10 w-full lg:w-auto">
           <div className="flex items-center gap-2 px-4 py-2 bg-surface-base rounded-xl ring-1 ring-inset ring-black/5 shadow-[inset_0_2px_10px_rgba(0,0,0,0.02)]">
              <div className="w-2 h-2 rounded-full bg-[#10B981] shadow-[0_0_12px_rgba(16,185,129,0.8)] animate-pulse"></div>
              <span className="text-[10px] font-bold tracking-[0.1em] text-[#10B981] uppercase">Trạng thái: Ổn định</span>
           </div>
           
-          <div className="flex items-center gap-3 mt-auto pt-6">
-             <button onClick={showComingSoon} className="px-5 py-2.5 rounded-xl text-[11px] font-bold uppercase tracking-[0.1em] text-text-main bg-surface-input ring-1 ring-inset ring-black/5 shadow-sm hover:bg-white hover:shadow-md transition-all active:scale-[0.98]">
+          <div className="flex flex-wrap items-center gap-3 mt-auto pt-4 lg:pt-6 w-full lg:w-auto">
+             <button onClick={showComingSoon} className="px-5 py-2.5 rounded-xl text-[11px] font-bold uppercase tracking-[0.1em] text-text-main bg-surface-input ring-1 ring-inset ring-black/5 shadow-sm hover:bg-white hover:shadow-md transition-all active:scale-[0.98] flex-1 lg:flex-none text-center">
                 Xuất Báo cáo
              </button>
-             <button onClick={showComingSoon} className="px-5 py-2.5 rounded-xl text-[11px] font-bold uppercase tracking-[0.1em] text-white bg-brand-blue shadow-lg shadow-brand-blue/20 hover:bg-blue-700 hover:-translate-y-0.5 transition-all active:scale-[0.98]">
+             <button onClick={showComingSoon} className="px-5 py-2.5 rounded-xl text-[11px] font-bold uppercase tracking-[0.1em] text-white bg-brand-blue shadow-lg shadow-brand-blue/20 hover:bg-blue-700 hover:-translate-y-0.5 transition-all active:scale-[0.98] flex-1 lg:flex-none text-center">
                 Cấu hình Node
              </button>
           </div>
@@ -68,7 +68,7 @@ export default function Analytics() {
       </div>
 
       {/* Main KPI Bento Grid */}
-      <div className="grid grid-cols-3 gap-6 shrink-0">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-6 shrink-0">
         
         {/* KPI 1: Elegant Light Card */}
         <div className="reveal-bento bg-gradient-to-b from-white to-[#F8F9FA] rounded-[2rem] shadow-[0_8px_30px_rgba(0,0,0,0.04)] ring-1 ring-inset ring-black/[0.04] p-8 flex flex-col relative overflow-hidden group hover:-translate-y-1 transition-transform duration-500">
@@ -142,7 +142,7 @@ export default function Analytics() {
       </div>
 
       {/* Secondary Bento Layout */}
-      <div className="grid grid-cols-2 gap-6 flex-1 min-h-[300px]">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 flex-1 min-h-[300px]">
         
         {/* Distribution Map Placeholder */}
         <div className="reveal-bento bg-surface-panel rounded-3xl shadow-volume-panel ring-1 ring-black/[0.04] p-8 flex flex-col relative overflow-hidden">

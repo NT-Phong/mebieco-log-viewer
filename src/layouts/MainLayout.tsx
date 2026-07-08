@@ -15,6 +15,7 @@ interface MainLayoutProps {
 export default function MainLayout({ onLogout }: MainLayoutProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { showComingSoon } = useToast();
 
   useGSAP(() => {
@@ -38,8 +39,36 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
 
   }, { scope: containerRef });
 
+  useGSAP(() => {
+    if (isMobileMenuOpen) {
+      // Morph hamburger to 'X'
+      gsap.to(".hamburger-line-1", { rotation: 45, y: 5, duration: 0.3, ease: "power2.out" });
+      gsap.to(".hamburger-line-2", { scaleX: 0, opacity: 0, duration: 0.2 });
+      gsap.to(".hamburger-line-3", { rotation: -45, y: -5, duration: 0.3, ease: "power2.out" });
+
+      // Fade/blur reveal mobile menu overlay
+      gsap.fromTo(
+        ".mobile-nav-overlay",
+        { opacity: 0, filter: "blur(10px)", scale: 0.98 },
+        { opacity: 1, filter: "blur(0px)", scale: 1, duration: 0.4, ease: "power3.out" }
+      );
+
+      // Staggered reveal for mobile links
+      gsap.fromTo(
+        ".mobile-nav-link",
+        { y: 15, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.4, stagger: 0.08, ease: "power2.out", delay: 0.05 }
+      );
+    } else {
+      // Restore hamburger
+      gsap.to(".hamburger-line-1", { rotation: 0, y: 0, duration: 0.3, ease: "power2.out" });
+      gsap.to(".hamburger-line-2", { scaleX: 1, opacity: 1, duration: 0.2 });
+      gsap.to(".hamburger-line-3", { rotation: 0, y: 0, duration: 0.3, ease: "power2.out" });
+    }
+  }, { dependencies: [isMobileMenuOpen], scope: containerRef });
+
   return (
-    <div ref={containerRef} className="flex h-[100dvh] w-full bg-surface-base text-text-main font-sans selection:bg-brand-blue/20 py-5 pr-5 pl-0 gap-5 overflow-hidden relative">
+    <div ref={containerRef} className="flex flex-col md:flex-row h-[100dvh] w-full bg-surface-base text-text-main font-sans selection:bg-brand-blue/20 py-0 pr-0 pl-0 md:pt-5 md:pb-0 md:pr-5 md:pl-0 gap-0 md:gap-5 overflow-hidden relative">
       
       {/* Decorative ambient glow */}
       <div className="ambient-glow absolute top-1/4 left-1/4 w-[1000px] h-[1000px] opacity-60 pointer-events-none z-0">
@@ -47,8 +76,85 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
         <div className="absolute bottom-0 right-0 w-[500px] h-[500px] bg-brand-orange/[0.015] rounded-[30%] blur-[80px]"></div>
       </div>
 
+      {/* Mobile Top Header Bar */}
+      <div className="flex md:hidden items-center justify-between px-6 h-20 bg-surface-panel border-b border-black/[0.04] z-20 shrink-0 w-full relative">
+        <div className="flex items-center gap-3 font-bold text-lg tracking-tight">
+          <div className="w-8 h-8 flex items-center justify-center shrink-0 overflow-hidden">
+            <img src={logoIcon} alt="Mebieco" className="w-full h-full object-contain" />
+          </div>
+          <span>MEBIECO<span className="text-brand-blue font-medium">LOGS</span></span>
+        </div>
+        
+        <button
+          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+          className="flex flex-col justify-center items-center gap-1 w-10 h-10 rounded-xl bg-surface-input border border-black/[0.04] text-text-muted hover:text-text-main transition-all z-50 relative"
+          title={isMobileMenuOpen ? "Đóng menu" : "Mở menu"}
+        >
+          <span className="hamburger-line-1 w-5 h-0.5 bg-current rounded-full origin-center"></span>
+          <span className="hamburger-line-2 w-5 h-0.5 bg-current rounded-full"></span>
+          <span className="hamburger-line-3 w-5 h-0.5 bg-current rounded-full origin-center"></span>
+        </button>
+      </div>
+
+      {/* Mobile Nav Overlay Menu */}
+      {isMobileMenuOpen && (
+        <div className="mobile-nav-overlay fixed inset-0 z-40 bg-white/95 backdrop-blur-3xl flex flex-col px-6 py-24 md:hidden">
+          <nav className="flex-1 flex flex-col gap-4 mt-8">
+            <NavLink 
+              to="/logs" 
+              onClick={() => setIsMobileMenuOpen(false)}
+              className={({ isActive }) => `mobile-nav-link group flex items-center justify-start px-6 py-4 text-base font-semibold rounded-2xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
+            >
+              <div className="flex items-center gap-3">
+                <Terminal size={22} weight="regular" />
+                <span>Logging DeviceHub</span>
+              </div>
+            </NavLink>
+            
+            <NavLink 
+              to="/analytics" 
+              onClick={() => setIsMobileMenuOpen(false)}
+              className={({ isActive }) => `mobile-nav-link group flex items-center justify-start px-6 py-4 text-base font-semibold rounded-2xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
+            >
+              <div className="flex items-center gap-3">
+                <ChartLineUp size={22} weight="regular" />
+                <span>Chẩn đoán & Thống kê</span>
+              </div>
+            </NavLink>
+          </nav>
+          
+          <div className="mobile-nav-link flex flex-col gap-3 border-t border-black/[0.04] pt-6 mt-auto">
+            <button 
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                showComingSoon();
+              }} 
+              className="flex items-center justify-start px-6 py-3.5 text-base font-medium rounded-2xl text-text-muted hover:text-text-main hover:bg-surface-input transition-all duration-300 ease-out text-left"
+            >
+              <div className="flex items-center gap-3">
+                <Gear size={22} weight="regular" />
+                <span>Cài đặt</span>
+              </div>
+            </button>
+            
+            <button 
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                onLogout();
+              }}
+              className="group flex items-center justify-start px-6 py-3.5 text-base font-medium rounded-2xl text-text-muted hover:text-brand-orange hover:bg-brand-orange/5 transition-all duration-300 ease-out text-left"
+            >
+              <div className="flex items-center gap-3">
+                <SignOut size={22} weight="regular" className="transition-transform duration-300 group-hover:-translate-x-1" />
+                <span>Đăng xuất</span>
+              </div>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Collapsible Flush-Left Sidebar */}
-      <aside className={`reveal-sidebar relative z-10 flex flex-col bg-surface-panel shadow-volume-panel border-r border-black/[0.04] rounded-r-[2rem] overflow-hidden shrink-0 transition-[width] duration-500 ease-spring ${isCollapsed ? 'w-24' : 'w-72'}`}>
+      <aside className={`reveal-sidebar relative z-30 hidden md:flex flex-col bg-surface-panel shadow-volume-panel border-r border-black/[0.04] rounded-r-[2rem] overflow-hidden shrink-0 md:mb-5 transition-[width] duration-500 ease-spring ${isCollapsed ? 'w-24' : 'w-72'}`}>
         {/* Header Logo & Toggle */}
         <div className={`h-24 flex items-center border-b border-black/[0.03] transition-all duration-500 ${isCollapsed ? 'justify-center flex-col gap-2 px-0 py-2' : 'justify-between px-6'}`}>
           <div className="flex items-center gap-3 font-bold text-xl tracking-tight overflow-hidden whitespace-nowrap">
@@ -119,7 +225,7 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col overflow-hidden relative z-10">
+      <main className="flex-1 flex flex-col overflow-hidden relative z-10 p-4 md:p-0 gap-4 md:gap-0">
         <Outlet />
       </main>
 

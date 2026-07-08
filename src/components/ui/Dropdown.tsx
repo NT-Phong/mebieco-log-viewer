@@ -49,7 +49,7 @@ export default function Dropdown({
       <button 
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center w-full bg-surface-base border border-black/[0.04] rounded-xl px-4 py-2 transition-all duration-300 ease-out outline-none
+        className={`flex items-center w-full bg-surface-base border border-black/[0.04] rounded-xl px-4 py-2 transition-all duration-300 ease-out outline-none cursor-pointer
           ${isOpen ? 'ring-1 ring-brand-blue/30 bg-white shadow-sm' : 'hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:-translate-y-0.5'}
         `}
       >
@@ -75,7 +75,7 @@ export default function Dropdown({
                 onChange(opt.value);
                 setIsOpen(false);
               }}
-              className={`group flex items-center justify-between w-full text-left px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200
+              className={`group flex items-center justify-between w-full text-left px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 cursor-pointer
                 ${value === opt.value ? 'bg-brand-blue/10 text-brand-blue font-bold' : 'text-text-main hover:bg-black/5 hover:pl-4 hover:pr-2'}
               `}
             >

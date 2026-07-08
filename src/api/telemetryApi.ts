@@ -10,6 +10,8 @@ export interface TelemetryParams {
     orderBy?: string;
     startTime?: string;
     endTime?: string;
+    codes?: number[];
+    isValid?: boolean | null;
 }
 
 export const telemetryApi = {
@@ -26,7 +28,10 @@ export const telemetryApi = {
         return data as any[]; 
     },
     getHistory: async (params: TelemetryParams) => {
-        const data = await axiosClient.get('/api/v1/device-hubs/telemetry-history', { params }) as any;
+        const data = await axiosClient.get('/api/v1/device-hubs/telemetry-history', { 
+            params,
+            paramsSerializer: { indexes: null }
+        }) as any;
         return data; // unwrapped
     }
 };

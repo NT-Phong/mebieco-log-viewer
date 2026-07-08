@@ -123,7 +123,7 @@ export default function Login({ onLogin }: LoginProps) {
   };
 
   return (
-    <div ref={containerRef} className="min-h-[100dvh] w-full flex flex-col md:flex-row bg-surface-base font-sans text-text-main selection:bg-brand-blue/20">
+    <div ref={containerRef} className="min-h-[100dvh] w-full bg-surface-base font-sans text-text-main selection:bg-brand-blue/20 relative flex items-center justify-center">
       
       {/* Decorative ambient glow */}
       <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
@@ -131,40 +131,54 @@ export default function Login({ onLogin }: LoginProps) {
         <div className="absolute top-1/4 right-0 w-[800px] h-[800px] bg-brand-orange/[0.02] rounded-full blur-3xl"></div>
       </div>
 
-      {/* Left Side: Editorial Elegance */}
-      <div className="w-full md:w-1/2 p-8 md:p-16 lg:p-24 flex flex-col justify-between relative z-10">
-        <div>
-          <div className="reveal-item flex items-center gap-3 font-bold text-xl tracking-tight mb-24">
-            <div className="w-10 h-10 flex items-center justify-center overflow-hidden shrink-0">
+      {/* Centered Desktop Wrapper */}
+      <div className="w-full max-w-[1440px] mx-auto flex flex-col md:flex-row items-stretch min-h-[100dvh] relative z-10">
+        
+        {/* Left Side: Editorial Elegance */}
+        <div className="hidden md:flex w-full md:w-1/2 p-8 md:p-12 lg:p-16 xl:p-24 flex-col justify-between relative z-10">
+          {/* Top: Logo */}
+          <div className="reveal-item flex items-center gap-3 font-bold text-lg md:text-xl tracking-tight">
+            <div className="w-8 h-8 md:w-10 md:h-10 flex items-center justify-center overflow-hidden shrink-0">
               <img src={logoIcon} alt="Mebieco" className="w-full h-full object-contain drop-shadow-sm" />
             </div>
             MEBIECO<span className="text-brand-blue font-medium">LOGS</span>
           </div>
           
-          <h1 className="reveal-item text-4xl md:text-5xl lg:text-7xl font-semibold tracking-[-0.04em] leading-[1.05] mb-8 text-text-main">
-            Intelligent <br />
-            <span className="text-text-muted font-light">Telemetry.</span>
-          </h1>
-          <p className="reveal-item text-lg text-text-muted max-w-[400px] leading-relaxed font-light">
-            Giám sát cơ sở hạ tầng và chẩn đoán thời gian thực cho mạng phân tán Mebieco. 
-            Chỉ dành cho quyền truy cập nội bộ.
-          </p>
-        </div>
-        
-        <div className="reveal-item text-sm text-text-muted font-medium mt-16 md:mt-0">
-          &copy; {new Date().getFullYear()} Hệ thống Mebieco. Mọi quyền được bảo lưu.
-        </div>
-      </div>
-
-      {/* Right Side: Ethereal Floating Form */}
-      <div className="w-full md:w-1/2 p-8 md:p-16 lg:p-24 flex items-center justify-center relative z-10">
-        
-        <div className="w-full max-w-[440px]">
+          {/* Center: Main Content */}
+          <div className="-mt-12">
+            <h1 className="reveal-item text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-semibold tracking-[-0.04em] leading-[1.05] mb-6 xl:mb-8 text-text-main">
+              Intelligent <br />
+              <span className="text-text-muted font-light">Telemetry.</span>
+            </h1>
+            <p className="reveal-item text-base lg:text-lg text-text-muted max-w-sm lg:max-w-md xl:max-w-lg leading-relaxed font-light">
+              Giám sát cơ sở hạ tầng và chẩn đoán thời gian thực cho mạng phân tán Mebieco. 
+              Chỉ dành cho quyền truy cập nội bộ.
+            </p>
+          </div>
           
-          <div className="login-panel bg-surface-panel rounded-[2rem] p-10 md:p-12 relative overflow-hidden shadow-volume-panel ring-1 ring-black/[0.04]">
+          {/* Bottom: Footer */}
+          <div className="reveal-item text-xs lg:text-sm text-text-muted font-medium">
+            &copy; {new Date().getFullYear()} Hệ thống Mebieco. Mọi quyền được bảo lưu.
+          </div>
+        </div>
+
+        {/* Right Side: Ethereal Floating Form */}
+        <div className="w-full md:w-1/2 p-4 sm:p-8 md:p-16 lg:p-24 flex items-center justify-center relative z-10">
+          
+          <div className="w-full max-w-[440px]">
+            
+            <div className="login-panel bg-surface-panel rounded-[2rem] p-6 sm:p-10 md:p-12 relative overflow-hidden shadow-volume-panel ring-1 ring-black/[0.04] w-full">
             
             {step === 1 ? (
               <div className="step-content">
+                {/* Mobile-only Brand Header */}
+                <div className="flex md:hidden items-center gap-3 font-bold text-lg tracking-tight mb-8">
+                  <div className="w-8 h-8 flex items-center justify-center overflow-hidden shrink-0">
+                    <img src={logoIcon} alt="Mebieco" className="w-full h-full object-contain" />
+                  </div>
+                  MEBIECO<span className="text-brand-blue font-medium">LOGS</span>
+                </div>
+
                 <h2 className="text-2xl font-semibold tracking-[-0.02em] mb-2 text-text-main">Chào mừng trở lại</h2>
                 <p className="text-text-muted text-sm mb-6">Vui lòng chọn môi trường và nhập số điện thoại</p>
                 
@@ -208,6 +222,14 @@ export default function Login({ onLogin }: LoginProps) {
               </div>
             ) : (
               <div className="step-content">
+                {/* Mobile-only Brand Header */}
+                <div className="flex md:hidden items-center gap-3 font-bold text-lg tracking-tight mb-8">
+                  <div className="w-8 h-8 flex items-center justify-center overflow-hidden shrink-0">
+                    <img src={logoIcon} alt="Mebieco" className="w-full h-full object-contain" />
+                  </div>
+                  MEBIECO<span className="text-brand-blue font-medium">LOGS</span>
+                </div>
+
                 <button onClick={() => setStep(1)} className="flex items-center gap-1 text-sm font-medium text-text-muted hover:text-brand-blue transition-colors mb-6 -ml-2 p-2">
                   <CaretLeft size={16} weight="bold" /> Quay lại
                 </button>
@@ -264,10 +286,11 @@ export default function Login({ onLogin }: LoginProps) {
               </div>
             )}
             
-          </div>
-
         </div>
       </div>
+    </div>
+
+      </div> {/* End Centered Desktop Wrapper */}
 
     </div>
   );

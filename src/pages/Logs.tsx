@@ -177,16 +177,30 @@ export default function Logs() {
   const previousHistoryRef = useRef<any[]>([]);
   const logsContainerRef = useRef<HTMLDivElement>(null);
 
-  // Compute Analytics from the latest packet
-  const latestData = history[0]?.childDevices || [];
+  // Compute Analytics from the latest packet that actually contains device data (to prevent jumping to 0 on command logs like 101)
+  const latestStatusPacket = history.find(h => h.childDevices && h.childDevices.length > 0);
+  const latestData = latestStatusPacket?.childDevices || [];
   const totalDevices = latestData.length;
   const runningCount = latestData.filter((d: any) => d.Status === 1 || d.Status === 'ON').length;
   const faultCount = latestData.filter((d: any) => d.Status === 3 || d.Status === 'ERR' || d.Status === 'FAULT').length;
   const stoppedCount = latestData.filter((d: any) => d.Status === 0 || d.Status === 'OFF').length;
 
+  const processedHistory = history.filter(h => {
+    // If isValidFilter is explicitly true or false, filter out the opposite
+    if (isValidFilter === 'true' && h.isValid === false) return false;
+    if (isValidFilter === 'false' && h.isValid !== false) return false;
+    return true;
+  });
+
   const displayHistory = statusFilter === 'fault'
-    ? history.filter(h => h.childDevices?.some((d: any) => d.Status === 3 || d.Status === 'ERR' || d.Status === 'FAULT'))
-    : history;
+    ? processedHistory.filter(h => {
+      if (h.isValid === false || h.hasWarning === true) return true;
+      return h.childDevices?.some((d: any) => {
+        const s = String(d.Status).toUpperCase();
+        return s === '3' || s === 'ERR' || s === 'FAULT' || s === 'ERROR';
+      });
+    })
+    : processedHistory;
 
   // Fetch Hubs on Mount, Zone Change, or Keyword
   useEffect(() => {
@@ -318,11 +332,16 @@ export default function Logs() {
         }));
 
         setHistory(mappedRows);
-        if (data.pageNumber !== undefined) setCurrentPage(data.pageNumber);
-        if (data.totalPages !== undefined && data.totalPages !== null) setTotalPages(data.totalPages);
-        if (data.totalCount !== undefined && data.totalCount !== null) setTotalLogs(data.totalCount);
+        
+        // Only update count states if we explicitly requested them, or if it's a manual fetch (e.g. filter change)
+        if (includeTotalCount || !isPolling) {
+          // If the backend didn't compute it (0/undefined), but we manually fetched, we reset it to 1 so it doesn't hide the pagination bar
+          setTotalPages(data.totalPages || 1);
+          setTotalLogs(data.totalCount || 0);
+          setIsTotalCountExact(!!data.isTotalCountExact);
+        }
+        
         setHasNextPage(!!data.hasNextPage);
-        setIsTotalCountExact(!!data.isTotalCountExact);
 
         // Update freezeTime ONLY if we are loading page 1 successfully
         if (page === 1) {
@@ -345,9 +364,9 @@ export default function Logs() {
           }
         }
 
-        // If this was a fresh load (not just count polling or auto polling)
-        if (!isPolling && !includeTotalCount) {
-          setNewLogIds([]);
+        // Update previous history reference for next polling comparison
+        if (!includeTotalCount) {
+          if (!isPolling) setNewLogIds([]); // Only clear old highlights on manual fetch
           previousHistoryRef.current = mappedRows;
         }
       }
@@ -382,7 +401,7 @@ export default function Logs() {
       }, 10000);
     }
     return () => clearInterval(intervalRef.current);
-  }, [hubFilter, zoneFilter, sortFilter, startDateFilter, endDateFilter, currentPage, isUserScrolling]);
+  }, [hubFilter, zoneFilter, sortFilter, startDateFilter, endDateFilter, currentPage, isUserScrolling, debouncedKeyword, codesFilter, isValidFilter]);
 
   useGSAP(() => {
     const tl = gsap.timeline();
@@ -863,20 +882,25 @@ export default function Logs() {
                         ) : item.code === 300 || item.code == null ? (
                           <div className="flex flex-wrap gap-3">
                             {statusList.length === 0 && <span className="text-text-muted text-sm font-sans italic">Gói tin không chứa thiết bị</span>}
-                            {statusList.map((device: any, i: number) => {
+                            {statusList.filter((d: any) => {
+                              if (statusFilter !== 'fault') return true;
+                              const s = String(d.Status).toUpperCase();
+                              return s === '3' || s === 'ERR' || s === 'FAULT' || s === 'ERROR';
+                            }).map((device: any, i: number) => {
                               let statusColor = "bg-black/10";
                               let ringColor = "ring-black/5";
                               let textColor = "text-text-muted";
                               let glow = "shadow-inner";
                               let bgCard = "bg-surface-input";
 
-                              if (device.Status === 1 || device.Status === 'ON') {
+                              const s = String(device.Status).toUpperCase();
+                              if (s === '1' || s === 'ON') {
                                 statusColor = "bg-[#10B981]";
                                 ringColor = "ring-[#10B981]/30";
                                 textColor = "text-[#10B981]";
                                 glow = "shadow-[0_0_8px_rgba(16,185,129,0.4)]";
                                 bgCard = "bg-white";
-                              } else if (device.Status === 3 || device.Status === 'ERR' || device.Status === 'FAULT') {
+                              } else if (s === '3' || s === 'ERR' || s === 'FAULT' || s === 'ERROR') {
                                 statusColor = "bg-brand-orange";
                                 ringColor = "ring-brand-orange/30";
                                 textColor = "text-brand-orange";

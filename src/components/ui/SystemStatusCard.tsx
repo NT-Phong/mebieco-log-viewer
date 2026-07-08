@@ -8,7 +8,7 @@ interface SystemStatusCardProps {
 }
 
 export default function SystemStatusCard({ hubId, hubName }: SystemStatusCardProps) {
-  const { statusData, isLoading, isError, forceRefresh, syncTime, rebootDevice } = useSystemStatus(hubId);
+  const { statusData, isLoading, forceRefresh, syncTime, rebootDevice } = useSystemStatus(hubId);
   const [isSyncing, setIsSyncing] = useState(false);
   const [isRebooting, setIsRebooting] = useState(false);
 
@@ -99,7 +99,7 @@ export default function SystemStatusCard({ hubId, hubName }: SystemStatusCardPro
             <span className="text-xs font-semibold text-text-muted w-28 shrink-0">WiFi Status:</span>
             <div className="flex items-center gap-1 text-sm font-bold">
               {hasData && !isInvalid ? (
-                <span className="text-emerald-600">Connected <span className="text-text-muted text-xs font-semibold">({statusData.rssi ?? -99} dBm)</span></span>
+                <span className="text-emerald-600">Connected <span className="text-text-muted text-xs font-semibold">({statusData?.rssi ?? -99} dBm)</span></span>
               ) : (
                 <span className="text-rose-500">Disconnected</span>
               )}

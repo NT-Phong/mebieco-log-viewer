@@ -1,9 +1,4 @@
-export enum TimeRangeFilter {
-  Day = 0,
-  Week = 1,
-  Month = 2,
-  Year = 3,
-}
+export type TimeRangeFilter = 0 | 1 | 2 | 3;
 
 export interface GetSensorHistoryParams {
   SensorDeviceId?: string;

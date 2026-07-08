@@ -40,6 +40,10 @@ export interface SensorDynamicValues {
   v_probe_mv?: number;
   uptime?: number;
   reset_reason?: string;
+  wifi_ssid?: string;
+  active_partition?: string;
+  ota_status?: string;
+  reset_count?: number;
 }
 
 // DTO của 1 bản ghi

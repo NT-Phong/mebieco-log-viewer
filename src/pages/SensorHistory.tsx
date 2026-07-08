@@ -5,7 +5,7 @@ import { getMyZones } from "../api/zoneApi";
 import { telemetryApi } from "../api/telemetryApi";
 import Dropdown from "../components/ui/Dropdown";
 import { DateTimePicker } from "../components/DateTimePicker";
-import { ArrowsClockwise, WarningCircle, Drop, Thermometer, Funnel, Hash, Warning, CaretLeft, CaretRight, Desktop, WifiHigh, Cpu, CloudCheck, HardDrives, Clock, Power, ShieldCheck, ArrowClockwise, Database } from "@phosphor-icons/react";
+import { ArrowsClockwise, WarningCircle, Drop, Thermometer, Funnel, Hash, CaretLeft, CaretRight, Desktop, WifiHigh, Cpu, CloudCheck, HardDrives, Clock, Power, Database, TestTube, Lightning } from "@phosphor-icons/react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -14,33 +14,35 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 export default function SensorHistory() {
   const containerRef = useRef<HTMLDivElement>(null);
-  
+
   // -- Lọc (Filters) --
   const [zoneFilter, setZoneFilter] = useState("");
   const [hubFilter, setHubFilter] = useState("");
   const [sensorId, setSensorId] = useState("");
-  
+
   const [startDateFilter, setStartDateFilter] = useState("");
   const [endDateFilter, setEndDateFilter] = useState("");
-  
+
   // -- Phân trang (Pagination) --
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize] = useState(20);
+  const [pageSize] = useState(5);
   const [totalLogs, setTotalLogs] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
-  
+
   // -- Dữ liệu & Trạng thái --
   const [history, setHistory] = useState<SensorDataHistoryDto[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [zones, setZones] = useState<{ value: string, label: string }[]>([]);
   const [hubs, setHubs] = useState<{ value: string, label: string }[]>([]);
+  const [sensors, setSensors] = useState<{ value: string, label: string, name?: string, ttsId?: string }[]>([]);
+  const [sensorDetail, setSensorDetail] = useState<any>(null);
 
   // -- Live Status (5s Polling) --
   const [liveStatus, setLiveStatus] = useState<SensorDataHistoryDto | null>(null);
-  
+
   useEffect(() => {
     let interval: ReturnType<typeof setInterval>;
-    
+
     const fetchLiveStatus = async () => {
       try {
         const params: GetSensorHistoryParams = {
@@ -63,7 +65,7 @@ export default function SensorHistory() {
     interval = setInterval(fetchLiveStatus, 5000);
     return () => clearInterval(interval);
   }, [sensorId, hubFilter]);
-  
+
   // Fetch Zones
   useEffect(() => {
     const fetchZones = async () => {
@@ -95,6 +97,45 @@ export default function SensorHistory() {
     fetchHubs();
   }, [zoneFilter, sensorId]);
 
+  // Fetch Sensors
+  useEffect(() => {
+    const fetchSensors = async () => {
+      try {
+        const data = await sensorApi.getSensors({ deviceHubId: hubFilter, zoneId: zoneFilter });
+        if (Array.isArray(data)) {
+          setSensors(data.map((s: any) => ({
+            value: s.id || s.sensorDeviceId,
+            label: s.name ? `${s.name} (${s.sensorTTSId || s.sensorDeviceCode || ''})` : s.sensorDeviceId || s.id,
+            name: s.name,
+            ttsId: s.sensorTTSId
+          })));
+        }
+      } catch (e) {
+        console.error("Failed to fetch sensors", e);
+      }
+    };
+    fetchSensors();
+  }, [hubFilter, zoneFilter]);
+
+  // Fetch Sensor Detail
+  useEffect(() => {
+    const fetchDetail = async () => {
+      if (!sensorId) {
+        setSensorDetail(null);
+        return;
+      }
+      try {
+        const detail = await sensorApi.getSensorDetail(sensorId);
+        if (detail) {
+          setSensorDetail(detail);
+        }
+      } catch (e) {
+        console.error("Failed to fetch sensor detail", e);
+      }
+    };
+    fetchDetail();
+  }, [sensorId]);
+
   const fetchSensorHistory = async (page = currentPage) => {
     setIsLoading(true);
     try {
@@ -103,10 +144,10 @@ export default function SensorHistory() {
         PageSize: pageSize,
         OrderBy: 'timestamp desc'
       };
-      
+
       if (sensorId || hubFilter) params.SensorDeviceId = sensorId || hubFilter;
       if (zoneFilter) params.PondId = zoneFilter; // Tạm dùng PondId map với Zone
-      
+
       if (startDateFilter) {
         params.StartTime = new Date(startDateFilter).toISOString();
       }
@@ -131,17 +172,17 @@ export default function SensorHistory() {
 
   useEffect(() => {
     fetchSensorHistory(currentPage);
-  }, [currentPage, zoneFilter, hubFilter, startDateFilter, endDateFilter]);
+  }, [currentPage, zoneFilter, hubFilter, sensorId, startDateFilter, endDateFilter]);
 
   // GSAP Animations (Premium Soft Structuralism)
   useGSAP(() => {
     const tl = gsap.timeline();
-    // Blur reveal for header
-    tl.fromTo(".reveal-header", 
-      { y: -20, opacity: 0, filter: "blur(10px)" },
-      { y: 0, opacity: 1, filter: "blur(0px)", duration: 1.2, ease: "cubic-bezier(0.32,0.72,0,1)" }
+    // Blur reveal for islands
+    tl.fromTo([".reveal-island-1", ".reveal-island-2"],
+      { y: 20, opacity: 0, filter: "blur(12px)" },
+      { y: 0, opacity: 1, filter: "blur(0px)", duration: 1, stagger: 0.1, ease: "expo.out" }
     );
-    
+
     // Staggered reveal for cards
     tl.fromTo(".reveal-card",
       { y: 40, opacity: 0, filter: "blur(12px)" },
@@ -155,7 +196,7 @@ export default function SensorHistory() {
     if (totalPages <= 1) return null;
     return (
       <div className="flex items-center gap-2">
-        <button 
+        <button
           onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
           disabled={currentPage === 1}
           className="group flex items-center justify-center w-8 h-8 rounded-lg bg-surface-input border border-black/5 hover:-translate-y-0.5 hover:shadow-sm hover:bg-white active:translate-y-0 active:scale-95 transition-all duration-300 disabled:opacity-50 disabled:hover:translate-y-0"
@@ -167,7 +208,7 @@ export default function SensorHistory() {
             {currentPage} <span className="text-text-muted font-medium mx-1">/</span> {totalPages}
           </span>
         </div>
-        <button 
+        <button
           onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
           disabled={currentPage === totalPages}
           className="group flex items-center justify-center w-8 h-8 rounded-lg bg-surface-input border border-black/5 hover:-translate-y-0.5 hover:shadow-sm hover:bg-white active:translate-y-0 active:scale-95 transition-all duration-300 disabled:opacity-50 disabled:hover:translate-y-0"
@@ -179,145 +220,202 @@ export default function SensorHistory() {
   };
 
   return (
-    <div ref={containerRef} className="w-full flex flex-col h-[100dvh] md:h-full gap-4 relative z-10 pb-4">
-      
-      {/* SYSTEM STATUS BENTO PANEL (Live 5s) */}
-      {liveStatus && (
-        <div className="reveal-header bg-white rounded-[2rem] shadow-volume-panel ring-1 ring-black/[0.04] p-5 lg:p-6 shrink-0 z-20 relative flex flex-col gap-6">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-black/5 pb-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-surface-base ring-1 ring-black/5 flex items-center justify-center shrink-0">
-                <Desktop size={20} className="text-brand-blue" weight="fill" />
+    <div ref={containerRef} className="w-full flex flex-col min-h-[100dvh] gap-4 relative z-10 pb-4">
+
+      {/* SYSTEM STATUS 2 ISLANDS (Live 5s) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 shrink-0 z-20 relative">
+
+        {/* ISLAND 1: SYSTEM STATUS */}
+        <div className="reveal-island-1 lg:col-span-8 bg-white rounded-[2rem] shadow-[0_8px_30px_rgba(0,0,0,0.04)] ring-1 ring-black/[0.02] p-5 lg:p-6 flex flex-col transition-all duration-500 hover:shadow-[0_12px_40px_rgba(0,0,0,0.06)]">
+          <div className="flex flex-wrap items-start sm:items-center justify-between border-b border-black/5 pb-4 mb-5 gap-4">
+            <div className="flex items-center gap-3.5 flex-1 min-w-0">
+              <div className="w-11 h-11 rounded-xl bg-brand-blue/5 ring-1 ring-brand-blue/10 flex items-center justify-center shrink-0">
+                <Desktop size={22} className="text-brand-blue" weight="fill" />
               </div>
-              <h2 className="text-lg font-extrabold tracking-tight text-text-main flex items-center gap-2 flex-wrap">
-                System Status
-                <span className="text-xs font-bold text-slate-500 bg-surface-input px-2.5 py-1 rounded-md ring-1 ring-black/5 ml-1">
-                  {liveStatus.sensorDeviceId}
-                </span>
-                <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#10B981]/10 text-[#10B981] text-[10px] uppercase tracking-widest font-bold ring-1 ring-[#10B981]/20">
-                  <div className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse"></div>
-                  Live
-                </span>
-              </h2>
+              <div className="flex flex-col min-w-0">
+                <span className="text-[10px] font-bold text-brand-blue uppercase tracking-widest mb-0.5">System Status</span>
+                <h2 className="text-lg sm:text-xl font-black tracking-tight text-slate-800 truncate w-full" title={sensors.find(s => s.value === liveStatus?.sensorDeviceId)?.name ? `${sensors.find(s => s.value === liveStatus?.sensorDeviceId)?.name} (${sensors.find(s => s.value === liveStatus?.sensorDeviceId)?.ttsId || ''})` : liveStatus?.sensorDeviceId || 'N/A'}>
+                  {sensors.find(s => s.value === liveStatus?.sensorDeviceId)?.name ? `${sensors.find(s => s.value === liveStatus?.sensorDeviceId)?.name} (${sensors.find(s => s.value === liveStatus?.sensorDeviceId)?.ttsId || ''})` : liveStatus?.sensorDeviceId || 'N/A'}
+                </h2>
+              </div>
             </div>
-            {!(sensorId || hubFilter) && (
-              <span className="text-[11px] font-semibold text-text-muted/60 bg-surface-base px-3 py-1.5 rounded-full border border-black/5 italic">
-                Đang hiển thị thiết bị cập nhật gần nhất. Hãy chọn thiết bị cụ thể.
-              </span>
-            )}
+            <span className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] uppercase tracking-widest font-bold ring-1 shrink-0 ${liveStatus ? 'bg-[#10B981]/10 text-[#10B981] ring-[#10B981]/20' : 'bg-slate-100 text-slate-400 ring-black/5'}`}>
+              <div className={`w-2 h-2 rounded-full ${liveStatus ? 'bg-[#10B981] animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.6)]' : 'bg-slate-300'}`}></div>
+              {liveStatus ? 'Live' : 'Offline'}
+            </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
-            {/* Column 1 */}
-            <div className="flex flex-col gap-5">
-              <div className="flex items-center justify-between group">
-                <span className="text-xs font-semibold text-text-muted flex items-center gap-2">
-                  <WifiHigh size={16} /> WiFi Status
-                </span>
-                <span className="font-mono text-sm font-bold text-text-main flex items-center gap-1.5">
-                  <span className="text-[#10B981]">Connected (Mebieco)</span> 
-                  <span className="text-text-muted/60 text-xs font-medium">({liveStatus.rssi ? `${liveStatus.rssi} dBm` : 'N/A'})</span>
-                </span>
-              </div>
-              
-              <div className="flex items-center justify-between group">
-                <span className="text-xs font-semibold text-text-muted flex items-center gap-2">
-                  <Cpu size={16} /> Free RAM
-                </span>
-                <span className="font-mono text-sm font-bold text-text-main">
-                  {liveStatus.values?.free_ram ? `${(liveStatus.values.free_ram / 1024).toFixed(1)} KB` : '--'}
-                </span>
-              </div>
+          <div className="flex flex-col gap-6 flex-1">
+            {/* Primary Metrics (Big) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+               {/* WiFi */}
+               <div className={`flex flex-col justify-between p-4 rounded-2xl ring-1 ${liveStatus ? 'bg-emerald-50 ring-emerald-100' : 'bg-surface-base ring-black/5'}`}>
+                 <span className={`text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5 ${liveStatus ? 'text-emerald-600/70' : 'text-slate-400'}`}>
+                    <WifiHigh size={14}/> WiFi Signal
+                 </span>
+                 <div className="mt-3 flex items-baseline gap-1">
+                   {liveStatus ? (
+                     <>
+                       <span className="text-3xl font-black tracking-tighter text-emerald-700">{liveStatus.rssi ?? -99}</span>
+                       <span className="text-xs font-bold text-emerald-600/70">dBm</span>
+                     </>
+                   ) : (
+                     <span className="text-xl font-black tracking-tight text-rose-500">Offline</span>
+                   )}
+                 </div>
+                 <span className={`text-[10px] font-bold mt-1 truncate ${liveStatus ? 'text-emerald-600/60' : 'text-slate-400'}`}>{liveStatus ? (liveStatus?.values?.wifi_ssid || 'Mebieco') : '--'}</span>
+               </div>
+               
+               {/* Free RAM */}
+               <div className="flex flex-col justify-between p-4 bg-surface-base rounded-2xl ring-1 ring-black/5">
+                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5"><Cpu size={14}/> Free RAM</span>
+                 <div className="mt-3 flex items-baseline gap-1">
+                   <span className="text-3xl font-black tracking-tighter text-slate-800">{liveStatus?.values?.free_ram ? (liveStatus.values.free_ram / 1024).toFixed(1) : '--'}</span>
+                   <span className="text-xs font-bold text-slate-400">KB</span>
+                 </div>
+                 <span className="text-[10px] font-bold text-slate-400 mt-1 truncate">Available Memory</span>
+               </div>
 
-              <div className="flex items-center justify-between group">
-                <span className="text-xs font-semibold text-text-muted flex items-center gap-2">
-                  <ShieldCheck size={16} /> Firmware Version
-                </span>
-                <span className="font-mono text-sm font-bold text-text-main">
-                  {liveStatus.values?.ver || '--'}
+               {/* Uptime */}
+               <div className="flex flex-col justify-between p-4 bg-surface-base rounded-2xl ring-1 ring-black/5">
+                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5"><Clock size={14}/> Uptime</span>
+                 <div className="mt-3 flex items-baseline gap-0.5">
+                   {liveStatus?.values?.uptime ? (
+                     <>
+                       <span className="text-3xl font-black tracking-tighter text-slate-800">{Math.floor(liveStatus.values.uptime / 60)}</span>
+                       <span className="text-xs font-bold text-slate-400 mr-1.5">m</span>
+                       <span className="text-3xl font-black tracking-tighter text-slate-800">{liveStatus.values.uptime % 60}</span>
+                       <span className="text-xs font-bold text-slate-400">s</span>
+                     </>
+                   ) : (
+                     <span className="text-3xl font-black tracking-tighter text-slate-800">--</span>
+                   )}
+                 </div>
+                 <span className="text-[10px] font-bold text-slate-400 mt-1 truncate">Since last restart</span>
+               </div>
+            </div>
+
+            {/* Secondary Details */}
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-4 px-1">
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Azure IoT</span>
+                <span className="text-xs font-bold flex items-center gap-1">
+                  {liveStatus ? <span className="text-emerald-600 flex items-center gap-1.5"><CloudCheck size={14}/> Connected</span> : <span className="text-rose-500 flex items-center gap-1.5"><CloudCheck size={14}/> Disconnected</span>}
                 </span>
               </div>
-
-              <div className="flex items-center justify-between group">
-                <span className="text-xs font-semibold text-text-muted flex items-center gap-2">
-                  <CloudCheck size={16} /> OTA Status
-                </span>
-                <span className="font-mono text-sm font-bold text-slate-500">
-                  Idle
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Firmware</span>
+                <span className="text-xs font-bold text-slate-700 font-mono">{liveStatus?.values?.ver || 'N/A'}</span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Partition</span>
+                <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5"><HardDrives size={14} className="text-slate-400" /> {liveStatus?.values?.active_partition || 'ota_0'}</span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">OTA Status</span>
+                <span className="text-xs font-bold text-slate-700">{liveStatus?.values?.ota_status || 'Idle'}</span>
+              </div>
+              <div className="flex flex-col gap-1 lg:col-span-2">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Restart Reason</span>
+                <span className="text-xs font-bold text-slate-700 truncate w-full flex items-center gap-1.5" title={`${liveStatus?.values?.reset_reason || 'Power-on Reset'} (Reset count: ${liveStatus?.values?.reset_count || 0})`}>
+                  <Power size={14} className="text-slate-400 shrink-0" /> <span className="truncate">{liveStatus?.values?.reset_reason || 'Power-on Reset'} <span className="text-slate-400 font-normal ml-1">(Count: {liveStatus?.values?.reset_count || 0})</span></span>
                 </span>
               </div>
+            </div>
 
-              <div className="flex items-center justify-between group">
-                <span className="text-xs font-semibold text-text-muted flex items-center gap-2">
-                  <Clock size={16} /> System Time
-                </span>
+            {/* System Time and Actions */}
+            <div className="flex flex-col lg:flex-row items-center justify-between gap-4 mt-auto pt-5 border-t border-black/5">
+              <div className="flex flex-col gap-1.5 w-full lg:w-auto">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">System Time</span>
                 <div className="flex items-center gap-3">
-                  <span className="font-mono text-sm font-bold text-text-main">
-                    {new Date(liveStatus.timestamp).toLocaleString('vi-VN')}
+                  <span className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                    <Clock size={14} className="text-slate-400" /> {liveStatus ? new Date(liveStatus.timestamp).toLocaleString("vi-VN") : '--:--:--'}
                   </span>
-                  <button className="px-2 py-1 rounded border border-brand-blue/20 bg-brand-blue/5 text-brand-blue text-[10px] font-bold uppercase tracking-wider hover:bg-brand-blue hover:text-white transition-all active:scale-95">
-                    Sync with PC
+                  <button className="px-2.5 py-1 bg-brand-blue/10 text-brand-blue hover:bg-brand-blue hover:text-white transition-colors duration-300 rounded text-[10px] font-bold tracking-wide active:scale-95 shadow-sm">
+                    Sync PC
                   </button>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between group">
-                <span className="text-xs font-semibold text-text-muted flex items-center gap-2">
-                  <Power size={16} /> Restart Reason
-                </span>
-                <span className="font-mono text-sm font-bold text-slate-500">
-                  {liveStatus.values?.reset_reason ? `${liveStatus.values.reset_reason} (Reset count: 0)` : '--'}
-                </span>
-              </div>
-            </div>
-
-            {/* Column 2 */}
-            <div className="flex flex-col gap-5">
-              <div className="flex items-center justify-between group">
-                <span className="text-xs font-semibold text-text-muted flex items-center gap-2">
-                  <Database size={16} /> Azure IoT
-                </span>
-                <span className="font-mono text-sm font-bold text-[#10B981]">
-                  Connected
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between group">
-                <span className="text-xs font-semibold text-text-muted flex items-center gap-2">
-                  <ArrowClockwise size={16} /> Uptime
-                </span>
-                <span className="font-mono text-sm font-bold text-text-main">
-                  {liveStatus.values?.uptime ? `${Math.floor(liveStatus.values.uptime / 60)}m ${liveStatus.values.uptime % 60}s` : '--'}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between group">
-                <span className="text-xs font-semibold text-text-muted flex items-center gap-2">
-                  <HardDrives size={16} /> Active Partition
-                </span>
-                <span className="font-mono text-sm font-bold text-text-main">
-                  ota_0
-                </span>
-              </div>
-              
-              <div className="flex-1 min-h-[20px]"></div>
-
-              {/* Action Buttons */}
-              <div className="grid grid-cols-2 gap-4 mt-auto">
-                <button className="flex items-center justify-center gap-2 py-3 rounded-xl bg-rose-500 text-white font-bold text-sm tracking-wide shadow-[0_4px_12px_rgba(244,63,94,0.3)] hover:bg-rose-600 hover:-translate-y-0.5 active:scale-95 transition-all duration-300">
-                  Reboot Device
+              <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
+                <button className="flex-1 lg:flex-none px-5 py-2.5 bg-rose-50 hover:bg-rose-100 active:scale-95 transition-all text-rose-600 font-bold text-xs rounded-xl ring-1 ring-inset ring-rose-200 shadow-sm flex items-center justify-center gap-1.5 group">
+                  <Power size={14} weight="bold" className="group-hover:rotate-90 transition-transform duration-300" /> Reboot
                 </button>
-                <button className="flex items-center justify-center gap-2 py-3 rounded-xl bg-[#3B82F6] text-white font-bold text-sm tracking-wide shadow-[0_4px_12px_rgba(59,130,246,0.3)] hover:bg-[#2563EB] hover:-translate-y-0.5 active:scale-95 transition-all duration-300">
-                  Refresh
+                <button onClick={() => { setCurrentPage(1); fetchSensorHistory(1); }} className="flex-1 lg:flex-none px-5 py-2.5 bg-surface-base hover:bg-white active:scale-95 transition-all text-brand-blue font-bold text-xs rounded-xl ring-1 ring-inset ring-black/5 shadow-sm flex items-center justify-center gap-1.5 group">
+                  <ArrowsClockwise size={14} weight="bold" className="group-hover:rotate-180 transition-transform duration-500" /> Refresh
                 </button>
               </div>
             </div>
           </div>
         </div>
-      )}
+
+        {/* ISLAND 2: REALTIME SENSOR DATA */}
+        <div className="reveal-island-2 lg:col-span-4 bg-white rounded-[2rem] shadow-[0_8px_30px_rgba(0,0,0,0.04)] ring-1 ring-black/[0.02] p-5 lg:p-6 flex flex-col gap-6 transition-all duration-500 hover:shadow-[0_12px_40px_rgba(0,0,0,0.06)]">
+          <div className="flex items-center justify-between border-b border-black/5 pb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-indigo-500/10 ring-1 ring-indigo-500/20 flex items-center justify-center shrink-0">
+                <Drop size={20} className="text-indigo-500" weight="fill" />
+              </div>
+              <h2 className="text-lg font-extrabold tracking-tight text-indigo-500">
+                Sensor Realtime
+              </h2>
+            </div>
+            <span className="px-2 py-1 bg-indigo-50 text-indigo-500 text-[10px] font-bold uppercase tracking-widest rounded-md ring-1 ring-indigo-500/20">
+              Readings
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-4 flex-1 justify-center">
+            {/* DO */}
+            <div className={`flex items-center justify-between p-4 rounded-[1.25rem] ring-1 ${liveStatus?.values?.ViolatedMetrics?.includes('do') || liveStatus?.values?.do_valid === false ? 'bg-rose-50 ring-rose-200' : 'bg-surface-base ring-black/5'}`}>
+              <div className="flex flex-col gap-1">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
+                  <Drop size={16} className="text-blue-500" weight="fill"/> DO
+                </span>
+                <span className="text-xs font-bold text-slate-400">{liveStatus?.values?.do_sat !== undefined ? `${liveStatus.values.do_sat}% Sat` : '--'}</span>
+              </div>
+              <div className="flex items-baseline gap-1">
+                <span className={`text-4xl font-black tracking-tighter ${liveStatus?.values?.ViolatedMetrics?.includes('do') ? 'text-rose-600' : 'text-slate-800'}`}>
+                  {liveStatus?.values?.do !== undefined ? liveStatus.values.do.toFixed(2) : '--'}
+                </span>
+                <span className="text-sm font-bold text-slate-400">mg/L</span>
+              </div>
+            </div>
+
+            {/* pH */}
+            <div className={`flex items-center justify-between p-4 rounded-[1.25rem] ring-1 ${liveStatus?.values?.ViolatedMetrics?.includes('ph') ? 'bg-rose-50 ring-rose-200' : 'bg-surface-base ring-black/5'}`}>
+               <div className="flex flex-col gap-1">
+                 <span className="text-[11px] font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
+                    <TestTube size={16} className="text-emerald-500" weight="fill"/> pH Level
+                 </span>
+                 <span className="text-xs font-bold text-slate-400">{liveStatus?.values?.v_probe_mv !== undefined ? `${liveStatus.values.v_probe_mv} mV` : '--'}</span>
+               </div>
+               <span className={`text-4xl font-black tracking-tighter ${liveStatus?.values?.ViolatedMetrics?.includes('ph') ? 'text-rose-600' : 'text-slate-800'}`}>
+                  {liveStatus?.values?.ph !== undefined ? liveStatus.values.ph.toFixed(2) : '--'}
+               </span>
+            </div>
+
+            {/* Temp */}
+            <div className={`flex items-center justify-between p-4 rounded-[1.25rem] ring-1 ${liveStatus?.values?.ViolatedMetrics?.includes('temp') ? 'bg-rose-50 ring-rose-200' : 'bg-surface-base ring-black/5'}`}>
+               <div className="flex flex-col gap-1">
+                 <span className="text-[11px] font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
+                    <Thermometer size={16} className="text-orange-500" weight="fill"/> Nhiệt độ
+                 </span>
+               </div>
+               <div className="flex items-baseline gap-1">
+                <span className={`text-4xl font-black tracking-tighter ${liveStatus?.values?.ViolatedMetrics?.includes('temp') ? 'text-rose-600' : 'text-slate-800'}`}>
+                  {liveStatus?.values?.temp !== undefined ? liveStatus.values.temp.toFixed(1) : '--'}
+                </span>
+                <span className="text-sm font-bold text-slate-400">°C</span>
+               </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
 
       {/* Premium Filter HUD */}
-      <div className="reveal-filter bg-surface-panel rounded-2xl shadow-sm ring-1 ring-black/[0.04] p-3 px-4 lg:p-4 lg:px-5 shrink-0 z-20 relative flex flex-col transition-all duration-500 ease-spring">
+      <div className="reveal-filter bg-surface-panel rounded-2xl shadow-sm ring-1 ring-black/[0.04] p-3 px-4 lg:p-4 lg:px-5 shrink-0 z-30 relative flex flex-col transition-all duration-500 ease-spring">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 md:gap-3 flex-1">
             <span className={`text-[10px] md:text-xs font-bold uppercase tracking-[0.1em] text-text-muted mr-1 md:mr-3 flex items-center gap-1.5 md:gap-2 shrink-0 relative ${(zoneFilter || hubFilter || sensorId || startDateFilter || endDateFilter) ? 'text-brand-blue' : ''}`}>
@@ -336,7 +434,7 @@ export default function SensorHistory() {
               onChange={(val) => { setZoneFilter(val); setCurrentPage(1); }}
               placeholder="Chọn khu vực"
             />
-            
+
             <Dropdown
               label="Tủ / Gateway:"
               options={[{ value: "", label: "Tất cả" }, ...hubs]}
@@ -345,16 +443,13 @@ export default function SensorHistory() {
               placeholder="Chọn tủ"
             />
 
-            <div className="group relative flex items-center bg-surface-base border border-black/[0.04] rounded-xl px-3 py-1.5 md:px-3 md:py-2 transition-all duration-300 hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:border-black/[0.08]">
-              <Hash size={14} className="text-text-muted/60 mr-2 shrink-0" />
-              <input
-                type="text"
-                placeholder="ID Cảm biến (SEN-...)"
-                value={sensorId}
-                onChange={(e) => { setSensorId(e.target.value); setCurrentPage(1); }}
-                className="bg-transparent text-[11px] md:text-sm font-semibold text-text-main focus:outline-none w-36 md:w-48 placeholder:text-text-muted/40 placeholder:font-medium"
-              />
-            </div>
+            <Dropdown
+              label="Cảm biến:"
+              options={[{ value: "", label: "Tất cả Sensor" }, ...sensors]}
+              value={sensorId}
+              onChange={(val) => { setSensorId(val); setCurrentPage(1); }}
+              placeholder="Chọn cảm biến"
+            />
 
             <div className="group flex items-center bg-surface-base border border-black/[0.04] rounded-xl px-3 py-1.5 md:px-3 md:py-2 transition-all duration-300 hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:-translate-y-0.5">
               <span className="text-[11px] md:text-sm font-semibold text-text-muted mr-2 md:mr-3 whitespace-nowrap shrink-0">Thời gian:</span>
@@ -385,8 +480,8 @@ export default function SensorHistory() {
                 Xóa lọc
               </button>
             ) : null}
-            <button 
-              onClick={() => { setCurrentPage(1); fetchSensorHistory(1); }} 
+            <button
+              onClick={() => { setCurrentPage(1); fetchSensorHistory(1); }}
               className="flex items-center justify-center w-9 h-9 md:w-10 md:h-10 bg-surface-base text-text-muted rounded-xl border border-black/[0.04] hover:text-brand-blue hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 active:scale-95 active:translate-y-0 transition-all duration-300 group"
             >
               <ArrowsClockwise size={16} weight="bold" className="group-hover:rotate-180 transition-transform duration-500" />
@@ -395,18 +490,70 @@ export default function SensorHistory() {
         </div>
       </div>
 
+      {/* Sensor Basic Profile Bar */}
+      {sensorDetail && (
+        <div className="bg-white rounded-[1.5rem] shadow-sm ring-1 ring-black/[0.04] p-4 z-20 relative flex flex-wrap items-center gap-6 transition-all duration-500 ease-spring">
+          <div className="flex items-center gap-3 border-r border-black/5 pr-6">
+            <div className="w-10 h-10 rounded-full bg-brand-blue/10 flex items-center justify-center text-brand-blue shrink-0">
+              <Database size={20} weight="duotone" />
+            </div>
+            <div className="flex flex-col">
+              <span className="font-bold text-text-main">{sensorDetail.name || "Unknown Sensor"}</span>
+              <span className="text-xs font-semibold text-text-muted">{sensorDetail.sensorDeviceCode || sensorDetail.id}</span>
+            </div>
+          </div>
+          
+          <div className="flex flex-wrap items-center gap-6">
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Khu vực / Ao</span>
+              <span className="text-sm font-semibold text-text-main flex items-center gap-1.5">
+                {sensorDetail.pondName || 'N/A'}
+              </span>
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Trạng thái</span>
+              <span className="text-sm font-bold flex items-center gap-1.5">
+                {sensorDetail.isActive ? <span className="text-emerald-500 flex items-center gap-1"><div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></div> Active</span> : <span className="text-rose-500">Inactive</span>}
+              </span>
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Lắp đặt</span>
+              <span className="text-sm font-semibold text-text-main">
+                {sensorDetail.installationDate ? new Date(sensorDetail.installationDate).toLocaleDateString('vi-VN') : 'N/A'}
+              </span>
+            </div>
+            {sensorDetail.batteryLevel !== null && sensorDetail.batteryLevel !== undefined && (
+               <div className="flex flex-col gap-1">
+                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Pin</span>
+                 <span className="text-sm font-bold text-text-main flex items-center gap-1">
+                   <Lightning size={14} className="text-orange-500" weight="fill" /> {sensorDetail.batteryLevel}%
+                 </span>
+               </div>
+            )}
+            {sensorDetail.hostName && (
+               <div className="flex flex-col gap-1">
+                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Host</span>
+                 <span className="text-sm font-mono text-slate-600 bg-slate-50 px-2 py-0.5 rounded ring-1 ring-black/5">
+                   {sensorDetail.hostName}
+                 </span>
+               </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* SECTION 2: INTEREST (Scrollable Data Grid) */}
-      <section className="bg-surface-panel rounded-t-[1.5rem] rounded-b-none shadow-volume-panel ring-1 ring-black/[0.04] pt-4 px-3 sm:pt-5 sm:px-5 flex flex-col flex-1 overflow-hidden relative reveal-log">
-        
+      <section className="bg-surface-panel rounded-[1.5rem] shadow-volume-panel ring-1 ring-black/[0.04] pt-4 px-3 sm:pt-5 sm:px-5 pb-3 sm:pb-5 flex flex-col flex-1 relative reveal-log">
+
         <div className="px-2 py-1 flex items-center justify-between mb-4 shrink-0">
           <h3 className="text-lg font-bold tracking-tight text-text-main flex items-center gap-2">
-            Danh sách bản ghi 
+            Danh sách bản ghi
             {totalLogs > 0 && <span className="text-xs font-medium text-text-muted bg-surface-base px-2 py-0.5 rounded-full ring-1 ring-black/5">{totalLogs}</span>}
           </h3>
           {renderPagination()}
         </div>
 
-        <div className="flex-1 bg-surface-base shadow-[inset_0_2px_12px_rgba(0,0,0,0.04)] ring-1 ring-inset ring-black/5 rounded-t-[1.25rem] rounded-b-none p-3 pb-8 sm:p-5 sm:pb-8 overflow-y-auto relative scroll-smooth flex flex-col gap-4">
+        <div className="flex-1 bg-surface-base shadow-[inset_0_2px_12px_rgba(0,0,0,0.04)] ring-1 ring-inset ring-black/5 rounded-[1.25rem] p-3 pb-8 sm:p-5 sm:pb-8 relative flex flex-col gap-4">
           {isLoading ? (
             // Skeleton Loaders
             [...Array(6)].map((_, i) => (
@@ -421,91 +568,96 @@ export default function SensorHistory() {
                 <Hash size={24} weight="light" className="text-text-muted/40" />
               </div>
               <h4 className="text-lg font-bold text-text-main mb-1">Không có dữ liệu</h4>
-              <p className="text-text-muted text-sm max-w-[40ch]">Vui lòng nhập ID thiết bị hoặc chọn khoảng thời gian khác để xem lịch sử bản ghi thô.</p>
+<p className="text-text-muted text-sm max-w-[40ch]">Vui lòng nhập ID thiết bị hoặc chọn khoảng thời gian khác để xem lịch sử bản ghi thô.</p>
             </div>
           ) : (
             // Compact Log Cards
             history.map((record, index) => {
-              const isInvalid = !record.hasData || (record.values && record.values.Valid === false);
-              const isViolation = record.values && record.values.IsViolation === true;
               const date = new Date(record.timestamp);
-              
-              return (
-                <div key={`${record.sensorDeviceId}-${record.timestamp}-${index}`} className={`flex flex-col md:flex-row md:items-center gap-4 p-4 bg-white rounded-[1rem] ring-1 transition-all duration-300 ease-spring hover:-translate-y-0.5 hover:shadow-[0_8px_30px_rgba(0,0,0,0.06)] ${isViolation ? 'ring-rose-200 shadow-[0_4px_20px_rgba(225,29,72,0.04)]' : 'ring-black/[0.04] shadow-[0_4px_20px_rgba(0,0,0,0.03)]'} ${isInvalid ? 'opacity-60 grayscale' : ''}`}>
-                  
-                  {/* Meta Column */}
-                  <div className="flex flex-row md:flex-col items-center md:items-start gap-3 md:gap-1.5 w-full md:w-40 shrink-0 md:border-r border-black/5 pr-3">
-                    <span className="text-slate-600 font-bold text-[11px] tracking-wider">
-                      {date.toLocaleTimeString('vi-VN')}
-                    </span>
-                    <span className="text-[10px] font-medium text-text-muted">
-                      {date.toLocaleDateString('vi-VN')}
-                    </span>
-                    <span className="px-2 py-0.5 bg-surface-base text-[10px] font-bold uppercase tracking-widest text-text-muted rounded flex mt-0.5">
-                      {record.sensorDeviceId}
-                    </span>
-                    {isInvalid && (
-                      <div className="mt-1 flex items-center gap-1 text-[9px] font-bold text-rose-500 uppercase tracking-wider">
-                        <WarningCircle size={12} weight="fill" /> Nhiễu
-                      </div>
-                    )}
-                  </div>
+              const isViolation = record.values?.IsViolation;
+              const isInvalid = record.values?.Valid === false;
+              const sensorObj = sensors.find(s => s.value === record.sensorDeviceId);
+              const sensorDisplayName = sensorObj?.name ? `${sensorObj.name} (${sensorObj.ttsId || ''})` : record.sensorDeviceId;
 
-                  {/* Primary Metrics */}
-                  <div className="flex-1 flex flex-wrap gap-4 sm:gap-8 min-w-0">
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted flex items-center gap-1">
-                        <Drop size={12} /> DO
-                      </span>
-                      <span className={`text-xl font-extrabold tracking-tight ${record.values?.ViolatedMetrics?.includes('do') ? 'text-rose-500' : 'text-text-main'}`}>
-                        {record.values?.do !== undefined ? record.values.do.toFixed(2) : '--'}
-                        <span className="text-xs font-medium text-text-muted ml-1">mg/L</span>
-                      </span>
+              return (
+                <div key={`${record.sensorDeviceId}-${record.timestamp}-${index}`} className={`group flex flex-col xl:flex-row items-center bg-white rounded-[1.25rem] ring-1 transition-all duration-300 ease-spring overflow-hidden gap-4 xl:gap-6 p-4 xl:p-5 ${isViolation ? 'ring-rose-200 bg-rose-50/20 shadow-[0_4px_20px_rgba(225,29,72,0.06)] hover:shadow-[0_8px_30px_rgba(225,29,72,0.1)]' : 'ring-black/[0.04] shadow-sm hover:shadow-md hover:-translate-y-0.5'} ${isInvalid ? 'opacity-70 grayscale hover:grayscale-0' : ''}`}>
+                  
+                  {/* Left: Time & Device */}
+                  <div className="flex flex-col items-center xl:items-start justify-center gap-2.5 w-full xl:w-[320px] shrink-0 border-b xl:border-b-0 xl:border-r border-black/5 pb-4 xl:pb-0 xl:pr-6">
+                    <div className="flex items-center gap-3">
+                      <div className="font-mono text-[22px] leading-none font-black tracking-tight text-slate-800">
+                        {date.toLocaleTimeString('vi-VN')}
+                      </div>
+                      <div className="text-xs font-bold text-slate-400">
+                        {date.toLocaleDateString('vi-VN')}
+                      </div>
                     </div>
                     
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted flex items-center gap-1">
-                        pH
-                      </span>
-                      <span className={`text-xl font-extrabold tracking-tight ${record.values?.ViolatedMetrics?.includes('ph') ? 'text-rose-500' : 'text-text-main'}`}>
-                        {record.values?.ph !== undefined ? record.values.ph.toFixed(2) : '--'}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted flex items-center gap-1">
-                        <Thermometer size={12} /> Nhiệt độ
-                      </span>
-                      <span className={`text-xl font-extrabold tracking-tight ${record.values?.ViolatedMetrics?.includes('temp') ? 'text-rose-500' : 'text-text-main'}`}>
-                        {record.values?.temp !== undefined ? record.values.temp.toFixed(1) : '--'}
-                        <span className="text-xs font-medium text-text-muted ml-1">°C</span>
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Diagnostic Metrics */}
-                  <div className="w-full md:w-auto shrink-0 flex flex-wrap md:flex-col gap-3 md:gap-1.5 md:items-end p-3 md:p-0 bg-surface-input md:bg-transparent rounded-lg ring-1 ring-black/5 md:ring-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[9px] font-bold uppercase tracking-widest text-text-muted/70">Điện áp:</span>
-                      <span className="font-mono text-[11px] font-bold text-slate-600">{record.values?.v_probe_mv ? `${record.values.v_probe_mv} mV` : '--'}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[9px] font-bold uppercase tracking-widest text-text-muted/70">RSSI:</span>
-                      <span className="font-mono text-[11px] font-bold text-slate-600">{record.rssi ? `${record.rssi} dBm` : '--'}</span>
-                    </div>
-                    {record.values?.reset_reason && (
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <Warning size={12} className="text-amber-500" />
-                        <span className="text-[9px] font-bold text-amber-600 truncate max-w-[120px]" title={record.values.reset_reason}>
-                          {record.values.reset_reason}
-                        </span>
+                    <div className="flex flex-col items-center xl:items-start w-full">
+                      <div className="px-3 py-1.5 bg-slate-50 ring-1 ring-inset ring-black/5 rounded-lg text-[11px] font-bold text-slate-600 tracking-widest text-center xl:text-left line-clamp-2 w-full break-words" title={sensorDisplayName}>
+                        {sensorDisplayName}
                       </div>
-                    )}
+                      {isInvalid && (
+                        <div className="mt-2 flex items-center gap-1.5 px-2 py-1 rounded-md bg-rose-50 text-rose-600 text-[10px] font-bold uppercase tracking-wider">
+                          <WarningCircle size={14} weight="fill" /> Dữ liệu nhiễu
+                        </div>
+                      )}
+                    </div>
                   </div>
 
+                  {/* Right: Primary Metrics (DO, pH, Temp) */}
+                  <div className="flex-1 w-full grid grid-cols-2 md:grid-cols-3 gap-6 xl:gap-8 items-center py-2 xl:py-0">
+                      {/* DO */}
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-2">
+                           <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
+                             <Drop size={14} className={record.values?.ViolatedMetrics?.includes('do') || record.values?.do_valid === false ? 'text-rose-500' : 'text-blue-500'} weight="fill" /> DO
+                           </span>
+                           {record.values?.do_sat !== undefined && <span className="font-mono text-[9px] font-bold text-slate-400">{record.values.do_sat}% Sat</span>}
+                        </div>
+                        <div className="flex items-baseline gap-1 mt-1">
+                          <span className={`text-3xl font-black tracking-tighter leading-none ${record.values?.do_valid === false ? 'line-through opacity-50' : ''} ${record.values?.ViolatedMetrics?.includes('do') ? 'text-rose-600' : 'text-slate-800'}`}>
+                            {record.values?.do !== undefined ? record.values.do.toFixed(2) : '--'}
+                          </span>
+                          <span className="text-[10px] font-bold text-slate-400">mg/L</span>
+                        </div>
+                      </div>
+                      
+                      {/* pH */}
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
+                          <TestTube size={14} className={record.values?.ViolatedMetrics?.includes('ph') ? 'text-rose-500' : 'text-emerald-500'} weight="fill" /> pH Level
+                        </span>
+                        <div className="flex items-baseline gap-1 mt-1">
+                          <span className={`text-3xl font-black tracking-tighter leading-none ${record.values?.ViolatedMetrics?.includes('ph') ? 'text-rose-600' : 'text-slate-800'}`}>
+                            {record.values?.ph !== undefined ? record.values.ph.toFixed(2) : '--'}
+                          </span>
+                        </div>
+                      </div>
+                      
+                      {/* Temp */}
+                      <div className="col-span-2 md:col-span-1 flex flex-col gap-1">
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
+                          <Thermometer size={14} className={record.values?.ViolatedMetrics?.includes('temp') ? 'text-rose-500' : 'text-orange-500'} weight="fill" /> Nhiệt độ
+                        </span>
+                        <div className="flex items-baseline gap-1 mt-1">
+                          <span className={`text-3xl font-black tracking-tighter leading-none ${record.values?.ViolatedMetrics?.includes('temp') ? 'text-rose-600' : 'text-slate-800'}`}>
+                            {record.values?.temp !== undefined ? record.values.temp.toFixed(1) : '--'}
+                          </span>
+                          <span className="text-[10px] font-bold text-slate-400">°C</span>
+                        </div>
+                      </div>
+                  </div>
                 </div>
               );
             })
+          )}
+
+          {/* Bottom Pagination */}
+          {history.length > 0 && !isLoading && (
+            <div className="flex items-center justify-end mt-4 pt-4 border-t border-black/5">
+              {renderPagination()}
+            </div>
           )}
         </div>
       </section>

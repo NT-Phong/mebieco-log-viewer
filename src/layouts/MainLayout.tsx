@@ -69,7 +69,7 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
 
   return (
     <div ref={containerRef} className="flex flex-col md:flex-row h-[100dvh] w-full bg-surface-base text-text-main font-sans selection:bg-brand-blue/20 py-0 pr-0 pl-0 md:pt-5 md:pb-0 md:pr-5 md:pl-0 gap-0 md:gap-5 overflow-hidden relative">
-      
+
       {/* Decorative ambient glow */}
       <div className="ambient-glow absolute top-1/4 left-1/4 w-[1000px] h-[1000px] opacity-60 pointer-events-none z-0">
         <div className="absolute top-0 left-0 w-[600px] h-[600px] bg-brand-blue/[0.02] rounded-[40%] blur-[100px]"></div>
@@ -84,7 +84,7 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
           </div>
           <span>MEBIECO<span className="text-brand-blue font-medium">LOGS</span></span>
         </div>
-        
+
         <button
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           className="flex flex-col justify-center items-center gap-1 w-10 h-10 rounded-xl bg-surface-input border border-black/[0.04] text-text-muted hover:text-text-main transition-all z-50 relative"
@@ -100,8 +100,8 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
       {isMobileMenuOpen && (
         <div className="mobile-nav-overlay fixed inset-0 z-40 bg-white/95 backdrop-blur-3xl flex flex-col px-6 py-24 md:hidden">
           <nav className="flex-1 flex flex-col gap-4 mt-8">
-            <NavLink 
-              to="/logs" 
+            <NavLink
+              to="/logs"
               onClick={() => setIsMobileMenuOpen(false)}
               className={({ isActive }) => `mobile-nav-link group flex items-center justify-start px-6 py-4 text-base font-semibold rounded-2xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
             >
@@ -111,8 +111,8 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
               </div>
             </NavLink>
 
-            <NavLink 
-              to="/activity-logs" 
+            <NavLink
+              to="/activity-logs"
               onClick={() => setIsMobileMenuOpen(false)}
               className={({ isActive }) => `mobile-nav-link group flex items-center justify-start px-6 py-4 text-base font-semibold rounded-2xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
             >
@@ -121,9 +121,9 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
                 <span>Device Actions</span>
               </div>
             </NavLink>
-            
-            <NavLink 
-              to="/sensor-history" 
+
+            <NavLink
+              to="/sensor-history"
               onClick={() => setIsMobileMenuOpen(false)}
               className={({ isActive }) => `mobile-nav-link group flex items-center justify-start px-6 py-4 text-base font-semibold rounded-2xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
             >
@@ -132,9 +132,9 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
                 <span>Sensor History</span>
               </div>
             </NavLink>
-            
-            <NavLink 
-              to="/analytics" 
+
+            <NavLink
+              to="/analytics"
               onClick={() => setIsMobileMenuOpen(false)}
               className={({ isActive }) => `mobile-nav-link group flex items-center justify-start px-6 py-4 text-base font-semibold rounded-2xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
             >
@@ -144,13 +144,13 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
               </div>
             </NavLink>
           </nav>
-          
+
           <div className="mobile-nav-link flex flex-col gap-3 border-t border-black/[0.04] pt-6 mt-auto">
-            <button 
+            <button
               onClick={() => {
                 setIsMobileMenuOpen(false);
                 showComingSoon();
-              }} 
+              }}
               className="flex items-center justify-start px-6 py-3.5 text-base font-medium rounded-2xl text-text-muted hover:text-text-main hover:bg-surface-input transition-all duration-300 ease-out text-left"
             >
               <div className="flex items-center gap-3">
@@ -158,8 +158,8 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
                 <span>Cài đặt</span>
               </div>
             </button>
-            
-            <button 
+
+            <button
               onClick={() => {
                 setIsMobileMenuOpen(false);
                 onLogout();
@@ -185,8 +185,8 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
             </div>
             {!isCollapsed && <span>MEBIECO<span className="text-brand-blue font-medium">LOGS</span></span>}
           </div>
-          
-          <button 
+
+          <button
             onClick={() => setIsCollapsed(!isCollapsed)}
             className="flex items-center justify-center w-8 h-8 rounded-lg text-text-muted hover:text-text-main hover:bg-black/5 transition-colors shrink-0"
             title={isCollapsed ? "Mở rộng" : "Thu gọn"}
@@ -194,12 +194,12 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
             {isCollapsed ? <List size={20} weight="regular" /> : <CaretDoubleLeft size={20} weight="regular" />}
           </button>
         </div>
-        
+
         {/* Navigation */}
         <nav className="flex-1 px-4 py-8 flex flex-col gap-2">
-          
-          <NavLink 
-            to="/logs" 
+
+          <NavLink
+            to="/logs"
             className={({ isActive }) => `group flex items-center ${isCollapsed ? 'justify-center px-0 py-3.5 mx-2' : 'justify-start px-5 py-3.5'} text-sm font-semibold rounded-xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10 hover:bg-[#005CE6] hover:shadow-volume-btn-hover' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
           >
             {({ isActive }) => (
@@ -210,8 +210,8 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
             )}
           </NavLink>
 
-          <NavLink 
-            to="/activity-logs" 
+          <NavLink
+            to="/activity-logs"
             className={({ isActive }) => `group flex items-center ${isCollapsed ? 'justify-center px-0 py-3.5 mx-2' : 'justify-start px-5 py-3.5'} text-sm font-semibold rounded-xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10 hover:bg-[#005CE6] hover:shadow-volume-btn-hover' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
           >
             {({ isActive }) => (
@@ -221,9 +221,9 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
               </div>
             )}
           </NavLink>
-          
-          <NavLink 
-            to="/sensor-history" 
+
+          <NavLink
+            to="/sensor-history"
             className={({ isActive }) => `group flex items-center ${isCollapsed ? 'justify-center px-0 py-3.5 mx-2' : 'justify-start px-5 py-3.5'} text-sm font-semibold rounded-xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10 hover:bg-[#005CE6] hover:shadow-volume-btn-hover' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
           >
             {({ isActive }) => (
@@ -233,9 +233,9 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
               </div>
             )}
           </NavLink>
-          
-          <NavLink 
-            to="/analytics" 
+
+          <NavLink
+            to="/analytics"
             className={({ isActive }) => `group flex items-center ${isCollapsed ? 'justify-center px-0 py-3.5 mx-2' : 'justify-start px-5 py-3.5'} text-sm font-semibold rounded-xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10 hover:bg-[#005CE6] hover:shadow-volume-btn-hover' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
           >
             {({ isActive }) => (
@@ -245,7 +245,7 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
               </div>
             )}
           </NavLink>
-          
+
         </nav>
 
         {/* Footer Actions */}
@@ -256,8 +256,8 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
               {!isCollapsed && <span>Cài đặt</span>}
             </div>
           </button>
-          
-          <button 
+
+          <button
             onClick={onLogout}
             className={`group flex items-center ${isCollapsed ? 'justify-center px-0 py-3 mx-2' : 'justify-start px-5 py-3'} text-sm font-medium rounded-xl text-text-muted hover:text-brand-orange hover:bg-brand-orange/5 transition-all duration-300 ease-out text-left`}
           >
@@ -271,7 +271,7 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col overflow-hidden relative z-10 p-4 md:p-0 gap-4 md:gap-0">
+      <main className="flex-1 flex flex-col overflow-y-auto overflow-x-hidden relative z-10 p-4 md:p-0 gap-4 md:gap-0">
         <Outlet />
       </main>
 

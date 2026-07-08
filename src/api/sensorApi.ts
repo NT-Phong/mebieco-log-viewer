@@ -14,5 +14,21 @@ export const sensorApi = {
         }) as any;
         
         return data; 
+    },
+
+    getSensors: async (params?: { deviceHubId?: string, zoneId?: string, searchText?: string }) => {
+        const requestParams = {
+            page: 1,
+            pageSize: 100,
+            ...params
+        };
+        const data = await axiosClient.get('/api/v1/sensordevice', { params: requestParams }) as any;
+        if (data && data.items) return data.items as any[];
+        return data as any[];
+    },
+
+    getSensorDetail: async (id: string) => {
+        const data = await axiosClient.get(`/api/v1/sensordevice/${id}`) as any;
+        return data;
     }
 };

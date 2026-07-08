@@ -1,4 +1,4 @@
-import { Terminal, Gear, SignOut, CaretDoubleLeft, List, ChartLineUp } from "@phosphor-icons/react";
+import { Terminal, Gear, SignOut, CaretDoubleLeft, List, ChartLineUp, ToggleRight, Waveform } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 import { Outlet, NavLink } from "react-router-dom";
 import gsap from "gsap";
@@ -110,6 +110,28 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
                 <span>Logging DeviceHub</span>
               </div>
             </NavLink>
+
+            <NavLink 
+              to="/activity-logs" 
+              onClick={() => setIsMobileMenuOpen(false)}
+              className={({ isActive }) => `mobile-nav-link group flex items-center justify-start px-6 py-4 text-base font-semibold rounded-2xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
+            >
+              <div className="flex items-center gap-3">
+                <ToggleRight size={22} weight="regular" />
+                <span>Device Actions</span>
+              </div>
+            </NavLink>
+            
+            <NavLink 
+              to="/sensor-history" 
+              onClick={() => setIsMobileMenuOpen(false)}
+              className={({ isActive }) => `mobile-nav-link group flex items-center justify-start px-6 py-4 text-base font-semibold rounded-2xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
+            >
+              <div className="flex items-center gap-3">
+                <Waveform size={22} weight="regular" />
+                <span>Sensor History</span>
+              </div>
+            </NavLink>
             
             <NavLink 
               to="/analytics" 
@@ -184,6 +206,30 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
               <div className="flex items-center gap-3 overflow-hidden whitespace-nowrap">
                 <Terminal size={20} weight={isActive ? "bold" : "regular"} className="shrink-0" />
                 {!isCollapsed && <span>Logging DeviceHub</span>}
+              </div>
+            )}
+          </NavLink>
+
+          <NavLink 
+            to="/activity-logs" 
+            className={({ isActive }) => `group flex items-center ${isCollapsed ? 'justify-center px-0 py-3.5 mx-2' : 'justify-start px-5 py-3.5'} text-sm font-semibold rounded-xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10 hover:bg-[#005CE6] hover:shadow-volume-btn-hover' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
+          >
+            {({ isActive }) => (
+              <div className="flex items-center gap-3 overflow-hidden whitespace-nowrap">
+                <ToggleRight size={20} weight={isActive ? "bold" : "regular"} className="shrink-0" />
+                {!isCollapsed && <span>Device Actions</span>}
+              </div>
+            )}
+          </NavLink>
+          
+          <NavLink 
+            to="/sensor-history" 
+            className={({ isActive }) => `group flex items-center ${isCollapsed ? 'justify-center px-0 py-3.5 mx-2' : 'justify-start px-5 py-3.5'} text-sm font-semibold rounded-xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10 hover:bg-[#005CE6] hover:shadow-volume-btn-hover' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
+          >
+            {({ isActive }) => (
+              <div className="flex items-center gap-3 overflow-hidden whitespace-nowrap">
+                <Waveform size={20} weight={isActive ? "bold" : "regular"} className="shrink-0" />
+                {!isCollapsed && <span>Sensor History</span>}
               </div>
             )}
           </NavLink>

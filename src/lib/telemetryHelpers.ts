@@ -52,7 +52,7 @@ export function translateTelemetryCode(code: number | null): { label: string, co
       };
     case 999:
       return { 
-        label: 'LỆNH BẢO TRÌ / TEST', 
+        label: 'THIẾT BỊ TỰ KHỞI ĐỘNG LẠI', 
         colorClass: 'bg-fuchsia-50 text-fuchsia-700 ring-1 ring-fuchsia-200/60 shadow-sm' 
       };
     default:

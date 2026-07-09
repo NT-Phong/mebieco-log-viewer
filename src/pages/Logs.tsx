@@ -499,7 +499,7 @@ export default function Logs() {
                 { value: 112, label: "112 - Tiếp tục lịch" },
                 { value: 501, label: "501 - Cập nhật OTA" },
                 { value: 502, label: "502 - Hỏi phiên bản" },
-                { value: 999, label: "999 - Lệnh Test" }
+                { value: 999, label: "999 - Thiết bị Reboot" }
               ]}
               values={codesFilter.length === 0 ? ["ALL"] : codesFilter}
               onChange={(val) => {
@@ -1086,7 +1086,7 @@ export default function Logs() {
                       { value: 112, label: "112 - Tiếp tục lịch" },
                       { value: 501, label: "501 - Cập nhật OTA" },
                       { value: 502, label: "502 - Hỏi phiên bản" },
-                      { value: 999, label: "999 - Lệnh Test" }
+                      { value: 999, label: "999 - Thiết bị Reboot" }
                     ]}
                     values={codesFilter.length === 0 ? ["ALL"] : codesFilter}
                     onChange={(val) => {

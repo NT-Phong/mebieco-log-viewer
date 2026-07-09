@@ -256,6 +256,84 @@ export default function SensorHistory() {
   return (
     <div ref={containerRef} className="w-full flex flex-col min-h-[100dvh] gap-4 relative z-10 pb-4">
 
+      {/* Premium Filter HUD */}
+      <div className="reveal-filter bg-surface-panel rounded-2xl shadow-sm ring-1 ring-black/[0.04] p-3 px-4 lg:p-4 lg:px-5 shrink-0 z-30 relative flex flex-col transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)]">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 md:gap-3 flex-1">
+            <span className={`text-[10px] md:text-xs font-bold uppercase tracking-[0.1em] text-text-muted mr-1 md:mr-3 flex items-center gap-1.5 md:gap-2 shrink-0 relative ${(zoneFilter || pondFilter || sensorId || startDateFilter || endDateFilter) ? 'text-brand-blue' : ''}`}>
+              <Funnel size={14} weight="bold" /> Lọc
+              {(zoneFilter || pondFilter || sensorId || startDateFilter || endDateFilter) && (
+                <span className="bg-brand-blue text-white text-[9px] px-1.5 py-0.5 rounded-full min-w-[20px] text-center leading-none flex items-center justify-center -ml-1">
+                  {((zoneFilter ? 1 : 0) + (pondFilter ? 1 : 0) + (sensorId ? 1 : 0) + (startDateFilter || endDateFilter ? 1 : 0))}
+                </span>
+              )}
+            </span>
+
+            <Dropdown
+              label="Zone:"
+              options={[{ value: "", label: "Tất cả" }, ...zones]}
+              value={zoneFilter}
+              onChange={(val) => { setZoneFilter(val); setCurrentPage(1); }}
+              placeholder="Chọn khu vực"
+            />
+
+            <Dropdown
+              label="Ao (Pond):"
+              options={ponds.length > 0 ? [{ value: "", label: "Tất cả" }, ...ponds] : [{ value: pondFilter, label: "Chưa có ao" }]}
+              value={pondFilter}
+              onChange={(val) => { setPondFilter(val); setCurrentPage(1); }}
+              placeholder="Chọn ao"
+            />
+
+            <Dropdown
+              label="Cảm biến:"
+              options={[{ value: "", label: "Tất cả Sensor" }, ...sensors]}
+              value={sensorId}
+              onChange={(val) => { setSensorId(val); setCurrentPage(1); }}
+              placeholder="Chọn cảm biến"
+            />
+
+            <div className="group flex items-center bg-surface-base border border-black/[0.04] rounded-xl px-3 py-1.5 md:px-3 md:py-2 transition-all duration-300 hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:-translate-y-0.5">
+              <span className="text-[11px] md:text-sm font-semibold text-text-muted mr-2 md:mr-3 whitespace-nowrap shrink-0">Thời gian:</span>
+              <DateTimePicker
+                value={startDateFilter}
+                onChange={(val) => { setStartDateFilter(val); setCurrentPage(1); }}
+                placeholder="Từ ngày"
+                className="w-[120px] md:w-[150px]"
+              />
+              <span className="text-text-muted/50 mx-1.5 md:mx-2 font-bold shrink-0">-</span>
+              <DateTimePicker
+                value={endDateFilter}
+                onChange={(val) => { setEndDateFilter(val); setCurrentPage(1); }}
+                placeholder="Đến ngày"
+                className="w-[120px] md:w-[150px]"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {(zoneFilter || pondFilter || sensorId || startDateFilter || endDateFilter) ? (
+              <button
+                onClick={() => {
+                  setZoneFilter(""); setPondFilter(""); setSensorId(""); setStartDateFilter(""); setEndDateFilter(""); setCurrentPage(1);
+                }}
+                className="hidden md:flex items-center gap-1.5 px-3 py-2 h-9 md:h-10 text-xs font-bold text-rose-500 hover:text-white hover:bg-rose-500 rounded-xl transition-all duration-300 border border-rose-500/20 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:scale-95 active:translate-y-0 cursor-pointer"
+              >
+                Xóa lọc
+              </button>
+            ) : null}
+            <button
+              onClick={() => { setCurrentPage(1); fetchSensorHistory(1); }}
+              className="flex items-center justify-center w-9 h-9 md:w-10 md:h-10 bg-surface-base text-text-muted rounded-xl border border-black/[0.04] hover:text-brand-blue hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 active:scale-95 active:translate-y-0 transition-all duration-300 group cursor-pointer"
+            >
+              <ArrowsClockwise size={16} weight="bold" className="group-hover:rotate-180 transition-transform duration-500" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+
+
       {/* SYSTEM STATUS 2 ISLANDS (Live 5s) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 shrink-0 z-20 relative">
 
@@ -302,31 +380,31 @@ export default function SensorHistory() {
                 </div>
 
                 {/* Free RAM */}
-                <div className="flex flex-col justify-between p-4 bg-surface-base rounded-2xl ring-1 ring-black/5">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5"><Cpu size={14} /> Free RAM</span>
+                <div className={`flex flex-col justify-between p-4 rounded-2xl ring-1 ${liveStatus ? 'bg-blue-50 ring-blue-100' : 'bg-surface-base ring-black/5'}`}>
+                  <span className={`text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5 ${liveStatus ? 'text-blue-600/70' : 'text-slate-400'}`}><Cpu size={14} /> Free RAM</span>
                   <div className="mt-3 flex items-baseline gap-1">
-                    <span className="text-3xl font-black tracking-tighter text-slate-800">{liveStatus?.values?.free_ram ? (liveStatus.values.free_ram / 1024).toFixed(1) : '--'}</span>
-                    <span className="text-xs font-bold text-slate-400">KB</span>
+                    <span className={`text-3xl font-black tracking-tighter ${liveStatus ? 'text-blue-700' : 'text-slate-800'}`}>{liveStatus?.values?.free_ram ? (liveStatus.values.free_ram / 1024).toFixed(1) : '--'}</span>
+                    <span className={`text-xs font-bold ${liveStatus ? 'text-blue-600/70' : 'text-slate-400'}`}>KB</span>
                   </div>
-                  <span className="text-[10px] font-bold text-slate-400 mt-1 truncate">Available Memory</span>
+                  <span className={`text-[10px] font-bold mt-1 truncate ${liveStatus ? 'text-blue-600/60' : 'text-slate-400'}`}>Available Memory</span>
                 </div>
 
                 {/* Uptime */}
-                <div className="flex flex-col justify-between p-4 bg-surface-base rounded-2xl ring-1 ring-black/5">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5"><Clock size={14} /> Uptime</span>
+                <div className={`flex flex-col justify-between p-4 rounded-2xl ring-1 ${liveStatus ? 'bg-violet-50 ring-violet-100' : 'bg-surface-base ring-black/5'}`}>
+                  <span className={`text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5 ${liveStatus ? 'text-violet-600/70' : 'text-slate-400'}`}><Clock size={14} /> Uptime</span>
                   <div className="mt-3 flex items-baseline gap-0.5">
                     {liveStatus?.values?.uptime ? (
                       <>
-                        <span className="text-3xl font-black tracking-tighter text-slate-800">{Math.floor(liveStatus.values.uptime / 60)}</span>
-                        <span className="text-xs font-bold text-slate-400 mr-1.5">m</span>
-                        <span className="text-3xl font-black tracking-tighter text-slate-800">{liveStatus.values.uptime % 60}</span>
-                        <span className="text-xs font-bold text-slate-400">s</span>
+                        <span className="text-3xl font-black tracking-tighter text-violet-700">{Math.floor(liveStatus.values.uptime / 60)}</span>
+                        <span className="text-xs font-bold text-violet-600/70 mr-1.5">m</span>
+                        <span className="text-3xl font-black tracking-tighter text-violet-700">{liveStatus.values.uptime % 60}</span>
+                        <span className="text-xs font-bold text-violet-600/70">s</span>
                       </>
                     ) : (
                       <span className="text-3xl font-black tracking-tighter text-slate-800">--</span>
                     )}
                   </div>
-                  <span className="text-[10px] font-bold text-slate-400 mt-1 truncate">Since last restart</span>
+                  <span className={`text-[10px] font-bold mt-1 truncate ${liveStatus ? 'text-violet-600/60' : 'text-slate-400'}`}>Since last restart</span>
                 </div>
               </div>
 
@@ -445,82 +523,6 @@ export default function SensorHistory() {
                 <span className="text-sm font-bold text-slate-400">°C</span>
               </div>
             </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Premium Filter HUD */}
-      <div className="reveal-filter bg-surface-panel rounded-2xl shadow-sm ring-1 ring-black/[0.04] p-3 px-4 lg:p-4 lg:px-5 shrink-0 z-30 relative flex flex-col transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)]">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2 md:gap-3 flex-1">
-            <span className={`text-[10px] md:text-xs font-bold uppercase tracking-[0.1em] text-text-muted mr-1 md:mr-3 flex items-center gap-1.5 md:gap-2 shrink-0 relative ${(zoneFilter || pondFilter || sensorId || startDateFilter || endDateFilter) ? 'text-brand-blue' : ''}`}>
-              <Funnel size={14} weight="bold" /> Lọc
-              {(zoneFilter || pondFilter || sensorId || startDateFilter || endDateFilter) && (
-                <span className="bg-brand-blue text-white text-[9px] px-1.5 py-0.5 rounded-full min-w-[20px] text-center leading-none flex items-center justify-center -ml-1">
-                  {((zoneFilter ? 1 : 0) + (pondFilter ? 1 : 0) + (sensorId ? 1 : 0) + (startDateFilter || endDateFilter ? 1 : 0))}
-                </span>
-              )}
-            </span>
-
-            <Dropdown
-              label="Zone:"
-              options={[{ value: "", label: "Tất cả" }, ...zones]}
-              value={zoneFilter}
-              onChange={(val) => { setZoneFilter(val); setCurrentPage(1); }}
-              placeholder="Chọn khu vực"
-            />
-
-            <Dropdown
-              label="Ao (Pond):"
-              options={ponds.length > 0 ? [{ value: "", label: "Tất cả" }, ...ponds] : [{ value: pondFilter, label: "Chưa có ao" }]}
-              value={pondFilter}
-              onChange={(val) => { setPondFilter(val); setCurrentPage(1); }}
-              placeholder="Chọn ao"
-            />
-
-            <Dropdown
-              label="Cảm biến:"
-              options={[{ value: "", label: "Tất cả Sensor" }, ...sensors]}
-              value={sensorId}
-              onChange={(val) => { setSensorId(val); setCurrentPage(1); }}
-              placeholder="Chọn cảm biến"
-            />
-
-            <div className="group flex items-center bg-surface-base border border-black/[0.04] rounded-xl px-3 py-1.5 md:px-3 md:py-2 transition-all duration-300 hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:-translate-y-0.5">
-              <span className="text-[11px] md:text-sm font-semibold text-text-muted mr-2 md:mr-3 whitespace-nowrap shrink-0">Thời gian:</span>
-              <DateTimePicker
-                value={startDateFilter}
-                onChange={(val) => { setStartDateFilter(val); setCurrentPage(1); }}
-                placeholder="Từ ngày"
-                className="w-[120px] md:w-[150px]"
-              />
-              <span className="text-text-muted/50 mx-1.5 md:mx-2 font-bold shrink-0">-</span>
-              <DateTimePicker
-                value={endDateFilter}
-                onChange={(val) => { setEndDateFilter(val); setCurrentPage(1); }}
-                placeholder="Đến ngày"
-                className="w-[120px] md:w-[150px]"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {(zoneFilter || pondFilter || sensorId || startDateFilter || endDateFilter) ? (
-              <button
-                onClick={() => {
-                  setZoneFilter(""); setPondFilter(""); setSensorId(""); setStartDateFilter(""); setEndDateFilter(""); setCurrentPage(1);
-                }}
-                className="hidden md:flex items-center gap-1.5 px-3 py-2 h-9 md:h-10 text-xs font-bold text-rose-500 hover:text-white hover:bg-rose-500 rounded-xl transition-all duration-300 border border-rose-500/20 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:scale-95 active:translate-y-0 cursor-pointer"
-              >
-                Xóa lọc
-              </button>
-            ) : null}
-            <button
-              onClick={() => { setCurrentPage(1); fetchSensorHistory(1); }}
-              className="flex items-center justify-center w-9 h-9 md:w-10 md:h-10 bg-surface-base text-text-muted rounded-xl border border-black/[0.04] hover:text-brand-blue hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 active:scale-95 active:translate-y-0 transition-all duration-300 group cursor-pointer"
-            >
-              <ArrowsClockwise size={16} weight="bold" className="group-hover:rotate-180 transition-transform duration-500" />
-            </button>
           </div>
         </div>
       </div>

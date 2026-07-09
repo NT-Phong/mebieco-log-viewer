@@ -9,7 +9,6 @@ import Dropdown from "../components/ui/Dropdown";
 import { getMyZones } from "../api/zoneApi";
 import { telemetryApi } from "../api/telemetryApi";
 import { DateTimePicker } from "../components/DateTimePicker";
-import SystemStatusCard from "../components/ui/SystemStatusCard";
 
 gsap.registerPlugin(useGSAP);
 
@@ -167,16 +166,10 @@ export default function ActivityLogs() {
   useGSAP(() => {
     const tl = gsap.timeline();
     tl.fromTo(
-      ".reveal-system",
-      { y: -15, opacity: 0, filter: "blur(5px)" },
-      { y: 0, opacity: 1, filter: "blur(0px)", duration: 0.8, ease: "power2.out" },
-      0.1
-    );
-    tl.fromTo(
       ".reveal-filter",
       { y: -10, opacity: 0, filter: "blur(5px)" },
       { y: 0, opacity: 1, filter: "blur(0px)", duration: 0.8, ease: "power2.out" },
-      0.3
+      0.1
     );
     tl.fromTo(
       ".reveal-log",
@@ -186,16 +179,9 @@ export default function ActivityLogs() {
     );
   }, { scope: containerRef });
 
-  const selectedHubName = hubs.find(h => h.value === hubFilter)?.label;
-
   return (
     <div ref={containerRef} className="w-full flex flex-col h-full gap-5 relative z-10">
       
-      {/* SYSTEM STATUS CARD */}
-      <div className="reveal-system relative z-30">
-        <SystemStatusCard hubId={hubFilter} hubName={selectedHubName} />
-      </div>
-
       {/* FILTER HUD */}
       <div className="reveal-filter bg-surface-panel rounded-2xl shadow-volume-panel ring-1 ring-black/[0.04] p-3 px-4 lg:p-4 lg:px-5 shrink-0 z-20 relative flex flex-col transition-all duration-500 ease-spring">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">

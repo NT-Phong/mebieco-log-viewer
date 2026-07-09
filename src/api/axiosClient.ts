@@ -80,7 +80,20 @@ axiosClient.interceptors.response.use(
                             return reject(error);
                         }
 
-                        axios.post(`${getApiBaseUrl()}/api/v1/auth/refresh-token`, { refreshToken })
+                        const currentJwt = localStorage.getItem('mebieco_jwt');
+                        
+                        axios.post(`${getApiBaseUrl()}/api/v1/auth/refresh-token`, 
+                            { 
+                                refreshToken: refreshToken,
+                                accessToken: currentJwt // Include in body as some backends require it here
+                            },
+                            {
+                                headers: {
+                                    // Include in header as [Authorize] might be present on refresh endpoint
+                                    ...(currentJwt ? { Authorization: `Bearer ${currentJwt}` } : {})
+                                }
+                            }
+                        )
                             .then(({ data }) => {
                                 const actualData = data?.data !== undefined ? data.data : data;
                                 const newJwt = actualData?.accessToken || actualData?.token;

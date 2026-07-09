@@ -341,7 +341,7 @@ export default function Logs() {
         }));
 
         setHistory(mappedRows);
-        
+
         // Only update count states if we explicitly requested them, or if it's a manual fetch (e.g. filter change)
         if (includeTotalCount || !isPolling) {
           // If the backend didn't compute it (0/undefined), but we manually fetched, we reset it to 1 so it doesn't hide the pagination bar
@@ -349,7 +349,7 @@ export default function Logs() {
           setTotalLogs(data.totalCount || 0);
           setIsTotalCountExact(!!data.isTotalCountExact);
         }
-        
+
         setHasNextPage(!!data.hasNextPage);
 
         // Update freezeTime ONLY if we are loading page 1 successfully
@@ -768,7 +768,16 @@ export default function Logs() {
                         {/* Metadata Column */}
                         <div className="flex flex-row md:flex-col items-center md:items-start gap-3 md:gap-1.5 w-full md:w-32 shrink-0 md:border-r border-black/5 pr-3">
                           <span className="text-slate-600 font-bold text-[11px] tracking-wider">{time}</span>
-                          <span className="text-[#10B981] font-bold text-[10px] truncate max-w-full uppercase tracking-widest" title={item.iotDeviceId}>{item.iotDeviceId}</span>
+                          {(() => {
+                            const isHub = item.deviceHubId != null;
+                            const identityLabel = isHub ? `Tủ: ${item.hubName || item.iotDeviceId}` : `Thiết bị: ${item.iotDeviceId}`;
+                            const identityColorClass = isHub ? 'text-indigo-600 bg-indigo-50 ring-indigo-200' : 'text-[#10B981] bg-[#10B981]/10 ring-[#10B981]/20';
+                            return (
+                              <span className={`${identityColorClass} font-bold text-[10px] px-1.5 py-0.5 rounded ring-1 truncate max-w-full uppercase tracking-widest shadow-sm`} title={identityLabel}>
+                                {identityLabel}
+                              </span>
+                            );
+                          })()}
 
                           {item.code !== undefined && item.code !== null && (() => {
                             const codeTrans = translateTelemetryCode(item.code);
@@ -864,6 +873,16 @@ export default function Logs() {
                         <div className={`text-[9px] font-bold uppercase tracking-widest px-2 py-1 rounded-md ${codeTrans.colorClass}`}>
                           {item.code != null ? `${item.code} - ` : ''}{codeTrans.label}
                         </div>
+                        {(() => {
+                          const isHub = item.deviceHubId != null;
+                          const identityLabel = isHub ? `Tủ: ${item.hubName || item.iotDeviceId}` : `Thiết bị: ${item.iotDeviceId}`;
+                          const identityColorClass = isHub ? 'text-indigo-600 bg-indigo-50 ring-indigo-200' : 'text-[#10B981] bg-[#10B981]/10 ring-[#10B981]/20';
+                          return (
+                            <div className={`${identityColorClass} font-bold text-[9px] px-2 py-1 rounded-md ring-1 truncate max-w-full uppercase tracking-widest shadow-sm`} title={identityLabel}>
+                              {identityLabel}
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       {/* Payload Details */}

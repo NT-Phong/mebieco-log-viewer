@@ -49,13 +49,13 @@ axiosClient.interceptors.response.use(
         const originalRequest = error.config;
         if (error.response) {
             const apiResponse = error.response.data;
-            
+
             if (error.response.status === 401) {
                 // Ignore if it's the refresh token endpoint itself to prevent infinite loops
                 if (originalRequest && !originalRequest._retry && originalRequest.url !== '/api/v1/auth/refresh-token') {
-                    
+
                     if (isRefreshing) {
-                        return new Promise(function(resolve, reject) {
+                        return new Promise(function (resolve, reject) {
                             failedQueue.push({ resolve, reject });
                         }).then(token => {
                             originalRequest.headers.Authorization = 'Bearer ' + token;
@@ -69,7 +69,7 @@ axiosClient.interceptors.response.use(
                     isRefreshing = true;
                     const refreshToken = localStorage.getItem('mebieco_refresh');
 
-                    return new Promise(function(resolve, reject) {
+                    return new Promise(function (resolve, reject) {
                         if (!refreshToken) {
                             processQueue(new Error('No refresh token'), null);
                             localStorage.removeItem('mebieco_jwt');
@@ -81,9 +81,9 @@ axiosClient.interceptors.response.use(
                         }
 
                         const currentJwt = localStorage.getItem('mebieco_jwt');
-                        
-                        axios.post(`${getApiBaseUrl()}/api/v1/auth/refresh-token`, 
-                            { 
+
+                        axios.post(`${getApiBaseUrl()}/api/v1/auth/refresh-token`,
+                            {
                                 refreshToken: refreshToken,
                                 accessToken: currentJwt // Include in body as some backends require it here
                             },

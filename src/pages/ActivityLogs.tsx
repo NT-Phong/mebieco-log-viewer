@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from "react";
+import { useSessionStorage } from "../hooks/useSessionStorage";
 import { Funnel, ArrowsClockwise, X, CaretDown, CaretLeft, CaretRight } from "@phosphor-icons/react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -16,15 +17,15 @@ export default function ActivityLogs() {
   const [searchParams, setSearchParams] = useSearchParams();
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Initialize state from URL Params
-  const [keyword, setKeyword] = useState(searchParams.get("q") || "");
-  const [debouncedKeyword, setDebouncedKeyword] = useState(searchParams.get("q") || "");
-  const [zoneFilter, setZoneFilter] = useState(searchParams.get("zone") || "");
-  const [hubFilter, setHubFilter] = useState(searchParams.get("hub") || "");
-  const [startDateFilter, setStartDateFilter] = useState(searchParams.get("start") || "");
-  const [endDateFilter, setEndDateFilter] = useState(searchParams.get("end") || "");
-  const [actorTypes, setActorTypes] = useState<number[]>(searchParams.getAll("actorTypes").map(Number));
-  const [resultsFilter, setResultsFilter] = useState<number[]>(searchParams.getAll("results").map(Number));
+  // Initialize state from URL Params or Session Storage
+  const [keyword, setKeyword] = useSessionStorage("al_keyword", searchParams.get("q") || "");
+  const [debouncedKeyword, setDebouncedKeyword] = useSessionStorage("al_debouncedKeyword", searchParams.get("q") || "");
+  const [zoneFilter, setZoneFilter] = useSessionStorage("al_zoneFilter", searchParams.get("zone") || "");
+  const [hubFilter, setHubFilter] = useSessionStorage("al_hubFilter", searchParams.get("hub") || "");
+  const [startDateFilter, setStartDateFilter] = useSessionStorage("al_startDateFilter", searchParams.get("start") || "");
+  const [endDateFilter, setEndDateFilter] = useSessionStorage("al_endDateFilter", searchParams.get("end") || "");
+  const [actorTypes, setActorTypes] = useSessionStorage<number[]>("al_actorTypes", searchParams.getAll("actorTypes").map(Number));
+  const [resultsFilter, setResultsFilter] = useSessionStorage<number[]>("al_resultsFilter", searchParams.getAll("results").map(Number));
   
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
   const [isFilterFullyExpanded, setIsFilterFullyExpanded] = useState(false);

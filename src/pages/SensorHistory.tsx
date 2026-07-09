@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { useSessionStorage } from "../hooks/useSessionStorage";
 import { sensorApi } from "../api/sensorApi";
 import type { GetSensorHistoryParams, SensorDataHistoryDto } from "../types/sensor";
 import { getMyZones } from "../api/zoneApi";
@@ -15,15 +16,15 @@ export default function SensorHistory() {
   const containerRef = useRef<HTMLDivElement>(null);
 
   // -- Lọc (Filters) --
-  const [zoneFilter, setZoneFilter] = useState("");
-  const [pondFilter, setPondFilter] = useState("");
-  const [sensorId, setSensorId] = useState("");
+  const [zoneFilter, setZoneFilter] = useSessionStorage("sh_zoneFilter", "");
+  const [pondFilter, setPondFilter] = useSessionStorage("sh_pondFilter", "");
+  const [sensorId, setSensorId] = useSessionStorage("sh_sensorId", "");
 
-  const [startDateFilter, setStartDateFilter] = useState("");
-  const [endDateFilter, setEndDateFilter] = useState("");
+  const [startDateFilter, setStartDateFilter] = useSessionStorage("sh_startDateFilter", "");
+  const [endDateFilter, setEndDateFilter] = useSessionStorage("sh_endDateFilter", "");
 
   // -- Phân trang (Pagination) --
-  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPage, setCurrentPage] = useSessionStorage("sh_currentPage", 1);
   const [pageSize] = useState(5);
   const [totalLogs, setTotalLogs] = useState(0);
   const [totalPages, setTotalPages] = useState(1);

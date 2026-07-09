@@ -1,5 +1,6 @@
 import { ArrowRight, X, Funnel, ArrowsClockwise, WarningCircle, CaretLeft, CaretRight, Calculator, CaretDown } from "@phosphor-icons/react";
 import { useRef, useState, useEffect } from "react";
+import { useSessionStorage } from "../hooks/useSessionStorage";
 import { telemetryApi } from "../api/telemetryApi";
 import { getMyZones } from "../api/zoneApi";
 import gsap from "gsap";
@@ -52,24 +53,24 @@ export default function Logs() {
   const [searchParams, setSearchParams] = useSearchParams();
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const [hubFilter, setHubFilter] = useState(searchParams.get("hub") || "");
-  const [zoneFilter, setZoneFilter] = useState(searchParams.get("zone") || "");
-  const [sortFilter, setSortFilter] = useState(searchParams.get("sort") || "desc");
-  const [keyword, setKeyword] = useState(searchParams.get("q") || "");
+  const [hubFilter, setHubFilter] = useSessionStorage("log_hubFilter", searchParams.get("hub") || "");
+  const [zoneFilter, setZoneFilter] = useSessionStorage("log_zoneFilter", searchParams.get("zone") || "");
+  const [sortFilter, setSortFilter] = useSessionStorage("log_sortFilter", searchParams.get("sort") || "desc");
+  const [keyword, setKeyword] = useSessionStorage("log_keyword", searchParams.get("q") || "");
 
   const initialCodes = searchParams.get("codes")
     ? searchParams.get("codes")!.split(',').map(c => isNaN(Number(c)) ? c : Number(c))
     : [];
-  const [codesFilter, setCodesFilter] = useState<(string | number)[]>(initialCodes);
+  const [codesFilter, setCodesFilter] = useSessionStorage<(string | number)[]>("log_codesFilter", initialCodes);
 
-  const [isValidFilter, setIsValidFilter] = useState<'all' | 'true' | 'false'>((searchParams.get("valid") as any) || 'all');
-  const [debouncedKeyword, setDebouncedKeyword] = useState(searchParams.get("q") || "");
+  const [isValidFilter, setIsValidFilter] = useSessionStorage<'all' | 'true' | 'false'>("log_isValidFilter", (searchParams.get("valid") as any) || 'all');
+  const [debouncedKeyword, setDebouncedKeyword] = useSessionStorage("log_debouncedKeyword", searchParams.get("q") || "");
 
-  const [startDateFilter, setStartDateFilter] = useState(searchParams.get("start") || "");
-  const [endDateFilter, setEndDateFilter] = useState(searchParams.get("end") || "");
-  const [currentPage, setCurrentPage] = useState(Number(searchParams.get("page")) || 1);
-  const [statusFilter, setStatusFilter] = useState<'all' | 'fault'>((searchParams.get("status") as any) || 'all');
-  const [viewMode, setViewMode] = useState<'visual' | 'raw'>((searchParams.get("view") as any) || 'raw');
+  const [startDateFilter, setStartDateFilter] = useSessionStorage("log_startDateFilter", searchParams.get("start") || "");
+  const [endDateFilter, setEndDateFilter] = useSessionStorage("log_endDateFilter", searchParams.get("end") || "");
+  const [currentPage, setCurrentPage] = useSessionStorage("log_currentPage", Number(searchParams.get("page")) || 1);
+  const [statusFilter, setStatusFilter] = useSessionStorage<'all' | 'fault'>("log_statusFilter", (searchParams.get("status") as any) || 'all');
+  const [viewMode, setViewMode] = useSessionStorage<'visual' | 'raw'>("log_viewMode", (searchParams.get("view") as any) || 'raw');
 
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -161,7 +162,7 @@ export default function Logs() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const [hubs, setHubs] = useState<{ value: string, label: string }[]>([]);
+  const [hubs, setHubs] = useState<{ value: string, label: string, deviceId?: string }[]>([]);
   const [zones, setZones] = useState<{ value: string, label: string }[]>([]);
   const [history, setHistory] = useState<any[]>([]);
   const [newLogIds, setNewLogIds] = useState<string[]>([]);
@@ -215,7 +216,8 @@ export default function Logs() {
             const hasDeviceId = h.deviceId && typeof h.deviceId === 'string' && h.deviceId.trim() !== '';
             return {
               value: h.id,
-              label: hasDeviceId ? `${h.name} - ${h.deviceId.trim()}` : h.name
+              label: hasDeviceId ? `${h.name} - ${h.deviceId.trim()}` : h.name,
+              deviceId: hasDeviceId ? h.deviceId.trim() : undefined
             };
           });
           setHubs(mappedHubs);
@@ -285,18 +287,25 @@ export default function Logs() {
 
       const EMPTY_GUID = '00000000-0000-0000-0000-000000000000';
 
-      if (hubFilter && hubFilter !== EMPTY_GUID) {
-        params.deviceHubId = hubFilter;
-      } else if (zoneFilter && zoneFilter !== EMPTY_GUID) {
-        params.zoneId = zoneFilter;
+      if (debouncedKeyword?.trim()) {
+        params.deviceId = debouncedKeyword.trim();
+        // Skip adding deviceHubId and zoneId to allow retrieving records with DeviceHubId = null (like Sensor records)
+      } else {
+        if (hubFilter && hubFilter !== EMPTY_GUID) {
+          const selectedHub = hubs.find(h => h.value === hubFilter);
+          // If code filter is active and the selected hub has a deviceId, filter by deviceId instead of deviceHubId
+          if (codesFilter.length > 0 && selectedHub?.deviceId) {
+            params.deviceId = selectedHub.deviceId;
+          } else {
+            params.deviceHubId = hubFilter;
+          }
+        } else if (zoneFilter && zoneFilter !== EMPTY_GUID) {
+          params.zoneId = zoneFilter;
+        }
       }
 
       if (startDateFilter) {
         params.startTime = new Date(startDateFilter).toISOString();
-      }
-
-      if (debouncedKeyword?.trim()) {
-        params.deviceId = debouncedKeyword.trim();
       }
 
       if (targetEndTime) {

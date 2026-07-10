@@ -281,6 +281,8 @@ export default function SensorHistory() {
   };
 
   const executeReboot = async () => {
+    if (!liveStatus?.sensorDeviceId) return;
+    
     setIsRebooting(true);
     try {
       const response = await deviceControlApi.invokeMethod({

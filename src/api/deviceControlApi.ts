@@ -9,6 +9,6 @@ export interface DeviceControlInvokeRequest {
 
 export const deviceControlApi = {
   invokeMethod: async (data: DeviceControlInvokeRequest) => {
-    return await axiosClient.post('/api/v1/device-control/invoke', data);
+    return await axiosClient.post('/api/v1/device/invoke', data);
   }
 };

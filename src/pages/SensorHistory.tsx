@@ -1,11 +1,13 @@
 import { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useSessionStorage } from "../hooks/useSessionStorage";
 import { sensorApi } from "../api/sensorApi";
+import { deviceControlApi } from "../api/deviceControlApi";
 import type { GetSensorHistoryParams, SensorDataHistoryDto } from "../types/sensor";
 import { getMyZones } from "../api/zoneApi";
 import Dropdown from "../components/ui/Dropdown";
 import { DateTimePicker } from "../components/DateTimePicker";
-import { ArrowsClockwise, WarningCircle, Drop, Thermometer, Funnel, Hash, CaretLeft, CaretRight, Desktop, WifiHigh, Cpu, CloudCheck, HardDrives, Clock, Power, Database, TestTube, Lightning } from "@phosphor-icons/react";
+import { ArrowsClockwise, WarningCircle, Drop, Thermometer, Funnel, Hash, CaretLeft, CaretRight, Desktop, WifiHigh, Cpu, CloudCheck, HardDrives, Clock, Power, Database, TestTube, Lightning, Spinner } from "@phosphor-icons/react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -40,6 +42,8 @@ export default function SensorHistory() {
 
   // -- Live Status (5s Polling) --
   const [liveStatus, setLiveStatus] = useState<SensorDataHistoryDto | null>(null);
+  const [isRebooting, setIsRebooting] = useState(false);
+  const [showRebootConfirm, setShowRebootConfirm] = useState(false);
 
   useEffect(() => {
     let interval: ReturnType<typeof setInterval>;
@@ -216,6 +220,20 @@ export default function SensorHistory() {
 
   }, { scope: containerRef });
 
+  // Modal Appearance Physics
+  useGSAP(() => {
+    if (showRebootConfirm) {
+      gsap.fromTo(".reboot-modal-card",
+        { opacity: 0, scale: 0.95, y: 10, filter: "blur(4px)" },
+        { opacity: 1, scale: 1, y: 0, filter: "blur(0px)", duration: 0.6, ease: "cubic-bezier(0.32,0.72,0,1)" }
+      );
+      gsap.fromTo(".reboot-modal-backdrop",
+        { opacity: 0 },
+        { opacity: 1, duration: 0.4, ease: "power2.out" }
+      );
+    }
+  }, { dependencies: [showRebootConfirm] });
+
   // Re-animate inner elements (history rows) when data is loaded
   useGSAP(() => {
     if (!isLoading && history.length > 0) {
@@ -252,6 +270,45 @@ export default function SensorHistory() {
         </button>
       </div>
     );
+  };
+
+  const handleRebootClick = () => {
+    if (!liveStatus?.sensorDeviceId) {
+      alert("Không có thiết bị để khởi động lại.");
+      return;
+    }
+    setShowRebootConfirm(true);
+  };
+
+  const executeReboot = async () => {
+    setIsRebooting(true);
+    try {
+      const response = await deviceControlApi.invokeMethod({
+        targetIds: [liveStatus.sensorDeviceId],
+        targetType: 4,
+        methodName: "Reboot",
+        payload: {
+          Code: 507,
+          Data: {}
+        }
+      }) as any;
+
+      // Xử lý Timeout/Offline hoặc lỗi khác từ mảng results (theo chuẩn batch invoke)
+      const results = response?.results || (Array.isArray(response) ? response : []);
+      const hasError = results.some((r: any) => r.statusCode === 404 || r.statusCode === 504 || r.statusCode >= 400);
+
+      if (hasError) {
+        const errorDetail = results.find((r: any) => r.statusCode >= 400);
+        alert(`Đã gửi lệnh nhưng không nhận được phản hồi (Mã lỗi: ${errorDetail?.statusCode || "Unknown"}).`);
+      } else {
+        // Success (200 OK)
+        setLiveStatus(null); // Temporarily set to Disconnected on UI
+      }
+    } catch (error: any) {
+      alert(`Đã xảy ra lỗi khi gửi lệnh khởi động lại: ${error?.message || "Unknown error"}`);
+    } finally {
+      setIsRebooting(false);
+    }
   };
 
   return (
@@ -452,8 +509,17 @@ export default function SensorHistory() {
                 </div>
 
                 <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
-                  <button className="group flex-1 lg:flex-none px-5 py-2.5 bg-rose-50 hover:bg-rose-500 text-rose-600 hover:text-white hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)] active:translate-y-0 active:scale-95 transition-all duration-300 ease-spring font-bold text-xs rounded-xl ring-1 ring-inset ring-rose-200 shadow-sm flex items-center justify-center gap-1.5 cursor-pointer">
-                    <Power size={14} weight="bold" className="transition-transform duration-300" /> Reboot
+                  <button
+                    onClick={handleRebootClick}
+                    disabled={isRebooting || !liveStatus}
+                    className="group flex-1 lg:flex-none px-5 py-2.5 bg-rose-50 hover:bg-rose-500 text-rose-600 hover:text-white hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)] active:translate-y-0 active:scale-95 transition-all duration-300 ease-spring font-bold text-xs rounded-xl ring-1 ring-inset ring-rose-200 shadow-sm flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-rose-50 disabled:hover:text-rose-600 disabled:hover:-translate-y-0 disabled:hover:shadow-none"
+                  >
+                    {isRebooting ? (
+                      <Spinner size={14} weight="bold" className="animate-spin" />
+                    ) : (
+                      <Power size={14} weight="bold" className="transition-transform duration-300 group-hover:scale-110" />
+                    )}
+                    {isRebooting ? "Rebooting..." : "Reboot"}
                   </button>
                   <button onClick={() => { setCurrentPage(1); fetchSensorHistory(1); }} className="group flex-1 lg:flex-none px-5 py-2.5 bg-surface-base text-text-muted hover:text-brand-blue hover:bg-white hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)] active:scale-95 active:translate-y-0 transition-all duration-300 ease-spring font-bold text-xs rounded-xl border border-black/[0.04] shadow-sm flex items-center justify-center gap-1.5 cursor-pointer">
                     <ArrowsClockwise size={14} weight="bold" className="group-hover:rotate-180 transition-transform duration-500" /> Refresh
@@ -711,6 +777,57 @@ export default function SensorHistory() {
           </div>
         </div>
       </section>
+
+      {/* Reboot Confirmation Modal (Premium Soft Structuralism) */}
+      {showRebootConfirm && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center px-4">
+          {/* Backdrop */}
+          <div
+            className="reboot-modal-backdrop absolute inset-0 bg-slate-900/40 backdrop-blur-md"
+            onClick={() => setShowRebootConfirm(false)}
+          ></div>
+
+          {/* Outer Shell (Double-Bezel) - Wider and left aligned content */}
+          <div className="reboot-modal-card relative bg-white/40 dark:bg-black/5 p-2 rounded-[2.5rem] ring-1 ring-black/5 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.1)] overflow-hidden w-full max-w-[480px]">
+            {/* Inner Core */}
+            <div className="bg-white rounded-[calc(2.5rem-0.5rem)] w-full flex flex-col p-6 sm:p-8 shadow-[inset_0_1px_1px_rgba(255,255,255,1),0_4px_20px_rgba(0,0,0,0.03)] relative z-10">
+
+              <div className="flex flex-col sm:flex-row items-start gap-5 mb-8">
+                <div className="w-14 h-14 rounded-2xl bg-rose-50 ring-1 ring-inset ring-rose-100 flex items-center justify-center text-rose-500 shadow-[inset_0_2px_4px_rgba(225,29,72,0.1)] shrink-0">
+                  <Power size={28} weight="duotone" />
+                </div>
+
+                <div className="flex flex-col pt-1 text-left">
+                  <h3 className="text-xl font-black tracking-tight text-slate-800 mb-2">Khởi động lại thiết bị?</h3>
+                  <p className="text-sm font-medium text-slate-500 leading-relaxed max-w-[36ch]">
+                    Xác nhận khởi động lại <strong className="text-slate-700 font-bold">{sensors.find(s => s.value === liveStatus?.sensorDeviceId)?.name || liveStatus?.sensorDeviceId}</strong>. Quá trình này sẽ làm gián đoạn kết nối trong khoảng 30 giây.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end w-full gap-3 pt-2">
+                <button
+                  onClick={() => setShowRebootConfirm(false)}
+                  className="group py-3 px-6 bg-surface-base text-slate-600 font-bold text-sm rounded-xl ring-1 ring-inset ring-black/5 hover:bg-slate-100 hover:text-slate-800 transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] shadow-sm cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  onClick={() => {
+                    setShowRebootConfirm(false);
+                    executeReboot();
+                  }}
+                  className="group py-3 px-6 bg-rose-500 text-white font-bold text-sm rounded-xl shadow-[0_8px_20px_-6px_rgba(244,63,94,0.4),inset_0_1px_1px_rgba(255,255,255,0.3)] hover:bg-rose-600 hover:shadow-[0_12px_24px_-8px_rgba(244,63,94,0.5),inset_0_1px_1px_rgba(255,255,255,0.4)] active:shadow-[0_2px_4px_rgba(244,63,94,0.3)] transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Power size={16} weight="bold" className="transition-transform duration-500 group-hover:scale-110 group-hover:rotate-180" />
+                  Khởi động lại
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

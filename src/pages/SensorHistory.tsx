@@ -14,6 +14,21 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
+const formatUptime = (totalSeconds: number) => {
+  if (!totalSeconds) return null;
+  const d = Math.floor(totalSeconds / 86400);
+  let remainder = totalSeconds % 86400;
+  const h = Math.floor(remainder / 3600);
+  remainder %= 3600;
+  const m = Math.floor(remainder / 60);
+  const s = remainder % 60;
+
+  if (d > 0) return [{ value: d, unit: 'd' }, { value: h, unit: 'h' }];
+  if (h > 0) return [{ value: h, unit: 'h' }, { value: m, unit: 'm' }];
+  if (m > 0) return [{ value: m, unit: 'm' }, { value: s, unit: 's' }];
+  return [{ value: s, unit: 's' }];
+};
+
 export default function SensorHistory() {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -60,7 +75,17 @@ export default function SensorHistory() {
         else if (zoneFilter) params.PondId = zoneFilter;
         const response = await sensorApi.getSensorRawData(params);
         if (response && response.items && response.items.length > 0) {
-          setLiveStatus(response.items[0]);
+          const latestRecord = response.items[0];
+          const recordTime = new Date(latestRecord.timestamp).getTime();
+          const diffMinutes = (Date.now() - recordTime) / (1000 * 60);
+
+          if (diffMinutes > 5) {
+            setLiveStatus(null);
+          } else {
+            setLiveStatus(latestRecord);
+          }
+        } else {
+          setLiveStatus(null);
         }
       } catch (error) {
         // silent fail for polling
@@ -295,19 +320,17 @@ export default function SensorHistory() {
         }
       }) as any;
 
-      // Xử lý Timeout/Offline hoặc lỗi khác từ mảng results (theo chuẩn batch invoke)
-      const results = response?.results || (Array.isArray(response) ? response : []);
-      const hasError = results.some((r: any) => r.statusCode === 404 || r.statusCode === 504 || r.statusCode >= 400);
-
-      if (hasError) {
-        const errorDetail = results.find((r: any) => r.statusCode >= 400);
-        alert(`Đã gửi lệnh nhưng không nhận được phản hồi (Mã lỗi: ${errorDetail?.statusCode || "Unknown"}).`);
-      } else {
-        // Success (200 OK)
+      // axiosClient đã bóc tách wrapper, response ở đây chính là trường 'data'
+      if (response && response.success === true) {
+        alert("Thành công: Đã gửi lệnh khởi động lại đến thiết bị.");
         setLiveStatus(null); // Temporarily set to Disconnected on UI
+      } else {
+        const errorMsg = response?.results?.[0]?.errorMessage || response?.message || "Thiết bị ngoại tuyến hoặc không phản hồi.";
+        alert(`Lỗi (${response?.status || '500'}): ${errorMsg}`);
       }
     } catch (error: any) {
-      alert(`Đã xảy ra lỗi khi gửi lệnh khởi động lại: ${error?.message || "Unknown error"}`);
+      // Bắt các lỗi HTTP 4xx, 5xx (Axios ném ra từ catch)
+      alert(`Thất bại: ${error?.message || "Lỗi hệ thống khi gửi lệnh."}`);
     } finally {
       setIsRebooting(false);
     }
@@ -455,10 +478,12 @@ export default function SensorHistory() {
                   <div className="mt-3 flex items-baseline gap-0.5">
                     {liveStatus?.values?.uptime ? (
                       <>
-                        <span className="text-3xl font-black tracking-tighter text-violet-700">{Math.floor(liveStatus.values.uptime / 60)}</span>
-                        <span className="text-xs font-bold text-violet-600/70 mr-1.5">m</span>
-                        <span className="text-3xl font-black tracking-tighter text-violet-700">{liveStatus.values.uptime % 60}</span>
-                        <span className="text-xs font-bold text-violet-600/70">s</span>
+                        {formatUptime(liveStatus.values.uptime)?.map((item, idx, arr) => (
+                          <div key={item.unit} className={`flex items-baseline ${idx === 0 && arr.length > 1 ? 'mr-1.5' : ''}`}>
+                             <span className="text-3xl font-black tracking-tighter text-violet-700">{item.value}</span>
+                             <span className="text-xs font-bold text-violet-600/70 ml-[2px]">{item.unit}</span>
+                          </div>
+                        ))}
                       </>
                     ) : (
                       <span className="text-3xl font-black tracking-tighter text-slate-800">--</span>

@@ -24,7 +24,8 @@ function useScaleRealtime(deviceId: string) {
     const hubUrl = `${getApiBaseUrl()}/hubs/telemetry`;
     const connection = new signalR.HubConnectionBuilder()
       .withUrl(hubUrl, {
-          accessTokenFactory: () => localStorage.getItem("mebieco_jwt") || ""
+          accessTokenFactory: () => localStorage.getItem("mebieco_jwt") || "",
+          withCredentials: false
       })
       .withAutomaticReconnect()
       .build();

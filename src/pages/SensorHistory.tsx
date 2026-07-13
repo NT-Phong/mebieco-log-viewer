@@ -277,7 +277,7 @@ export default function SensorHistory() {
         <button
           onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
           disabled={currentPage === 1}
-          className="group flex items-center justify-center w-8 h-8 rounded-full bg-surface-input border border-black/5 hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(0,0,0,0.05)] hover:bg-white active:translate-y-0 active:scale-[0.96] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] disabled:opacity-50 disabled:hover:translate-y-0 disabled:cursor-not-allowed cursor-pointer"
+          className="group flex items-center justify-center w-8 h-8 rounded-full bg-surface-input border border-black/5 hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(0,0,0,0.05)] hover:bg-white active:translate-y-0 active:scale-[0.96] transition-all duration-500 ease-spring disabled:opacity-50 disabled:hover:translate-y-0 disabled:cursor-not-allowed cursor-pointer"
         >
           <CaretLeft size={14} weight="bold" className="text-text-main group-hover:-translate-x-0.5 transition-transform duration-300" />
         </button>
@@ -289,7 +289,7 @@ export default function SensorHistory() {
         <button
           onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
           disabled={currentPage === totalPages}
-          className="group flex items-center justify-center w-8 h-8 rounded-full bg-surface-input border border-black/5 hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(0,0,0,0.05)] hover:bg-white active:translate-y-0 active:scale-[0.96] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] disabled:opacity-50 disabled:hover:translate-y-0 disabled:cursor-not-allowed cursor-pointer"
+          className="group flex items-center justify-center w-8 h-8 rounded-full bg-surface-input border border-black/5 hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(0,0,0,0.05)] hover:bg-white active:translate-y-0 active:scale-[0.96] transition-all duration-500 ease-spring disabled:opacity-50 disabled:hover:translate-y-0 disabled:cursor-not-allowed cursor-pointer"
         >
           <CaretRight size={14} weight="bold" className="text-text-main group-hover:translate-x-0.5 transition-transform duration-300" />
         </button>
@@ -313,7 +313,7 @@ export default function SensorHistory() {
       const response = await deviceControlApi.invokeMethod({
         targetIds: [liveStatus.sensorDeviceId],
         targetType: 4,
-        methodName: "Reboot",
+        methodName: "Khởi động lại",
         payload: {
           Code: 507,
           Data: {}
@@ -323,7 +323,7 @@ export default function SensorHistory() {
       // axiosClient đã bóc tách wrapper, response ở đây chính là trường 'data'
       if (response && response.success === true) {
         alert("Thành công: Đã gửi lệnh khởi động lại đến thiết bị.");
-        setLiveStatus(null); // Temporarily set to Disconnected on UI
+        setLiveStatus(null); // Temporarily set to Mất kết nối on UI
       } else {
         const errorMsg = response?.results?.[0]?.errorMessage || response?.message || "Thiết bị ngoại tuyến hoặc không phản hồi.";
         alert(`Lỗi (${response?.status || '500'}): ${errorMsg}`);
@@ -340,7 +340,7 @@ export default function SensorHistory() {
     <div ref={containerRef} className="w-full flex flex-col min-h-[100dvh] gap-4 relative z-10 pb-4">
 
       {/* Premium Filter HUD */}
-      <div className="reveal-filter bg-surface-panel rounded-2xl shadow-sm ring-1 ring-black/[0.04] p-3 px-4 lg:p-4 lg:px-5 shrink-0 z-30 relative flex flex-col transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)]">
+      <div className="reveal-filter bg-surface-panel rounded-[2rem] shadow-volume-panel ring-1 ring-black/[0.04] p-3 px-4 lg:p-4 lg:px-5 shrink-0 z-30 relative flex flex-col transition-all duration-500 ease-spring">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 md:gap-3 flex-1">
             <span className={`text-[10px] md:text-xs font-bold uppercase tracking-[0.1em] text-text-muted mr-1 md:mr-3 flex items-center gap-1.5 md:gap-2 shrink-0 relative ${(zoneFilter || pondFilter || sensorId || startDateFilter || endDateFilter) ? 'text-brand-blue' : ''}`}>
@@ -429,7 +429,7 @@ export default function SensorHistory() {
                   <Desktop size={22} className="text-brand-blue" weight="fill" />
                 </div>
                 <div className="flex flex-col min-w-0">
-                  <span className="text-[10px] font-bold text-brand-blue uppercase tracking-widest mb-0.5">System Status</span>
+                  <span className="text-[10px] font-bold text-brand-blue uppercase tracking-widest mb-0.5">Trạng thái hệ thống</span>
                   <h2 className="text-lg sm:text-xl font-black tracking-tight text-slate-800 truncate w-full" title={sensors.find(s => s.value === liveStatus?.sensorDeviceId)?.name ? `${sensors.find(s => s.value === liveStatus?.sensorDeviceId)?.name} (${sensors.find(s => s.value === liveStatus?.sensorDeviceId)?.ttsId || ''})` : liveStatus?.sensorDeviceId || 'N/A'}>
                     {sensors.find(s => s.value === liveStatus?.sensorDeviceId)?.name ? `${sensors.find(s => s.value === liveStatus?.sensorDeviceId)?.name} (${sensors.find(s => s.value === liveStatus?.sensorDeviceId)?.ttsId || ''})` : liveStatus?.sensorDeviceId || 'N/A'}
                   </h2>
@@ -437,7 +437,7 @@ export default function SensorHistory() {
               </div>
               <span className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] uppercase tracking-widest font-bold ring-1 shrink-0 ${liveStatus ? 'bg-[#10B981]/10 text-[#10B981] ring-[#10B981]/20' : 'bg-slate-100 text-slate-400 ring-black/5'}`}>
                 <div className={`w-2 h-2 rounded-full ${liveStatus ? 'bg-[#10B981] animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.6)]' : 'bg-slate-300'}`}></div>
-                {liveStatus ? 'Live' : 'Offline'}
+                {liveStatus ? 'Trực tuyến' : 'Ngoại tuyến'}
               </span>
             </div>
 
@@ -447,7 +447,7 @@ export default function SensorHistory() {
                 {/* WiFi */}
                 <div className={`flex flex-col justify-between p-4 rounded-2xl ring-1 ${liveStatus ? 'bg-emerald-50 ring-emerald-100' : 'bg-surface-base ring-black/5'}`}>
                   <span className={`text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5 ${liveStatus ? 'text-emerald-600/70' : 'text-slate-400'}`}>
-                    <WifiHigh size={14} /> WiFi Signal
+                    <WifiHigh size={14} /> Tín hiệu WiFi
                   </span>
                   <div className="mt-3 flex items-baseline gap-1">
                     {liveStatus ? (
@@ -462,19 +462,19 @@ export default function SensorHistory() {
                   <span className={`text-[10px] font-bold mt-1 truncate ${liveStatus ? 'text-emerald-600/60' : 'text-slate-400'}`}>{liveStatus ? (liveStatus?.values?.wifi_ssid || 'Mebieco') : '--'}</span>
                 </div>
 
-                {/* Free RAM */}
+                {/* RAM trống */}
                 <div className={`flex flex-col justify-between p-4 rounded-2xl ring-1 ${liveStatus ? 'bg-blue-50 ring-blue-100' : 'bg-surface-base ring-black/5'}`}>
-                  <span className={`text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5 ${liveStatus ? 'text-blue-600/70' : 'text-slate-400'}`}><Cpu size={14} /> Free RAM</span>
+                  <span className={`text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5 ${liveStatus ? 'text-blue-600/70' : 'text-slate-400'}`}><Cpu size={14} /> RAM trống</span>
                   <div className="mt-3 flex items-baseline gap-1">
                     <span className={`text-3xl font-black tracking-tighter ${liveStatus ? 'text-blue-700' : 'text-slate-800'}`}>{liveStatus?.values?.free_ram ? (liveStatus.values.free_ram / 1024).toFixed(1) : '--'}</span>
                     <span className={`text-xs font-bold ${liveStatus ? 'text-blue-600/70' : 'text-slate-400'}`}>KB</span>
                   </div>
-                  <span className={`text-[10px] font-bold mt-1 truncate ${liveStatus ? 'text-blue-600/60' : 'text-slate-400'}`}>Available Memory</span>
+                  <span className={`text-[10px] font-bold mt-1 truncate ${liveStatus ? 'text-blue-600/60' : 'text-slate-400'}`}>Bộ nhớ khả dụng</span>
                 </div>
 
-                {/* Uptime */}
+                {/* Hoạt động */}
                 <div className={`flex flex-col justify-between p-4 rounded-2xl ring-1 ${liveStatus ? 'bg-violet-50 ring-violet-100' : 'bg-surface-base ring-black/5'}`}>
-                  <span className={`text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5 ${liveStatus ? 'text-violet-600/70' : 'text-slate-400'}`}><Clock size={14} /> Uptime</span>
+                  <span className={`text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5 ${liveStatus ? 'text-violet-600/70' : 'text-slate-400'}`}><Clock size={14} /> Hoạt động</span>
                   <div className="mt-3 flex items-baseline gap-0.5">
                     {liveStatus?.values?.uptime ? (
                       <>
@@ -489,7 +489,7 @@ export default function SensorHistory() {
                       <span className="text-3xl font-black tracking-tighter text-slate-800">--</span>
                     )}
                   </div>
-                  <span className={`text-[10px] font-bold mt-1 truncate ${liveStatus ? 'text-violet-600/60' : 'text-slate-400'}`}>Since last restart</span>
+                  <span className={`text-[10px] font-bold mt-1 truncate ${liveStatus ? 'text-violet-600/60' : 'text-slate-400'}`}>Từ lần khởi động cuối</span>
                 </div>
               </div>
 
@@ -498,39 +498,39 @@ export default function SensorHistory() {
                 <div className="flex flex-col gap-1">
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Azure IoT</span>
                   <span className="text-xs font-bold flex items-center gap-1">
-                    {liveStatus ? <span className="text-emerald-600 flex items-center gap-1.5"><CloudCheck size={14} /> Connected</span> : <span className="text-rose-500 flex items-center gap-1.5"><CloudCheck size={14} /> Disconnected</span>}
+                    {liveStatus ? <span className="text-emerald-600 flex items-center gap-1.5"><CloudCheck size={14} /> Đã kết nối</span> : <span className="text-rose-500 flex items-center gap-1.5"><CloudCheck size={14} /> Mất kết nối</span>}
                   </span>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Firmware</span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Phiên bản Firmware</span>
                   <span className="text-xs font-bold text-slate-700 font-mono">{liveStatus?.values?.ver || 'N/A'}</span>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Partition</span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Phân vùng</span>
                   <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5"><HardDrives size={14} className="text-slate-400" /> {liveStatus?.values?.active_partition || 'ota_0'}</span>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">OTA Status</span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Trạng thái OTA</span>
                   <span className="text-xs font-bold text-slate-700">{liveStatus?.values?.ota_status || 'Idle'}</span>
                 </div>
                 <div className="flex flex-col gap-1 lg:col-span-2">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Restart Reason</span>
-                  <span className="text-xs font-bold text-slate-700 truncate w-full flex items-center gap-1.5" title={liveStatus?.values?.reset_reason || 'Power-on Reset'}>
-                    <Power size={14} className="text-slate-400 shrink-0" /> <span className="truncate">{liveStatus?.values?.reset_reason || 'Power-on Reset'}</span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Lý do khởi động lại</span>
+                  <span className="text-xs font-bold text-slate-700 truncate w-full flex items-center gap-1.5" title={liveStatus?.values?.reset_reason || 'Khởi động nguồn'}>
+                    <Power size={14} className="text-slate-400 shrink-0" /> <span className="truncate">{liveStatus?.values?.reset_reason || 'Khởi động nguồn'}</span>
                   </span>
                 </div>
               </div>
 
-              {/* System Time and Actions */}
+              {/* Giờ hệ thống and Actions */}
               <div className="flex flex-col lg:flex-row items-center justify-between gap-4 mt-auto pt-5 border-t border-black/5">
                 <div className="flex flex-col gap-1.5 w-full lg:w-auto">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">System Time</span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Giờ hệ thống</span>
                   <div className="flex items-center gap-3">
                     <span className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
                       <Clock size={14} className="text-slate-400" /> {liveStatus ? new Date(liveStatus.timestamp).toLocaleString("vi-VN") : '--:--:--'}
                     </span>
                     <button className="px-2.5 py-1 bg-brand-blue/10 text-brand-blue hover:bg-brand-blue hover:text-white hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 active:scale-95 transition-all duration-300 rounded text-[10px] font-bold tracking-wide shadow-sm cursor-pointer">
-                      Sync PC
+                      Đồng bộ
                     </button>
                   </div>
                 </div>
@@ -546,10 +546,10 @@ export default function SensorHistory() {
                     ) : (
                       <Power size={14} weight="bold" className="transition-transform duration-300 group-hover:scale-110" />
                     )}
-                    {isRebooting ? "Rebooting..." : "Reboot"}
+                    {isRebooting ? "Đang khởi động lại..." : "Khởi động lại"}
                   </button>
                   <button onClick={() => { setCurrentPage(1); fetchSensorHistory(1); }} className="group flex-1 lg:flex-none px-5 py-2.5 bg-surface-base text-text-muted hover:text-brand-blue hover:bg-white hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)] active:scale-95 active:translate-y-0 transition-all duration-300 ease-spring font-bold text-xs rounded-xl border border-black/[0.04] shadow-sm flex items-center justify-center gap-1.5 cursor-pointer">
-                    <ArrowsClockwise size={14} weight="bold" className="group-hover:rotate-180 transition-transform duration-500" /> Refresh
+                    <ArrowsClockwise size={14} weight="bold" className="group-hover:rotate-180 transition-transform duration-500" /> Làm mới
                   </button>
                 </div>
               </div>
@@ -558,18 +558,18 @@ export default function SensorHistory() {
         </div>
 
         {/* ISLAND 2: REALTIME SENSOR DATA */}
-        <div className="reveal-island-2 lg:col-span-4 bg-white rounded-[2rem] shadow-[0_8px_30px_rgba(0,0,0,0.04)] ring-1 ring-black/[0.02] p-5 lg:p-6 flex flex-col gap-6 transition-all duration-500 hover:shadow-[0_12px_40px_rgba(0,0,0,0.06)]">
+        <div className="reveal-island-2 lg:col-span-4 bg-surface-panel rounded-[2rem] shadow-volume-panel ring-1 ring-black/[0.04] p-5 lg:p-6 flex flex-col gap-6 transition-all duration-500 hover:shadow-[0_12px_40px_rgba(0,0,0,0.06)]">
           <div className="flex items-center justify-between border-b border-black/5 pb-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-indigo-500/10 ring-1 ring-indigo-500/20 flex items-center justify-center shrink-0">
                 <Drop size={20} className="text-indigo-500" weight="fill" />
               </div>
               <h2 className="text-lg font-extrabold tracking-tight text-indigo-500">
-                Sensor Realtime
+                Dữ liệu thời gian thực
               </h2>
             </div>
             <span className="px-2 py-1 bg-indigo-50 text-indigo-500 text-[10px] font-bold uppercase tracking-widest rounded-md ring-1 ring-indigo-500/20">
-              Readings
+              Chỉ số
             </span>
           </div>
 
@@ -594,7 +594,7 @@ export default function SensorHistory() {
             <div className={`flex items-center justify-between p-4 rounded-[1.25rem] ring-1 ${liveStatus?.values?.ViolatedMetrics?.includes('ph') ? 'bg-rose-50 ring-rose-200' : 'bg-surface-base ring-black/5'}`}>
               <div className="flex flex-col gap-1">
                 <span className="text-[11px] font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
-                  <TestTube size={16} className="text-emerald-500" weight="fill" /> pH Level
+                  <TestTube size={16} className="text-emerald-500" weight="fill" /> Độ pH
                 </span>
                 <span className="text-xs font-bold text-slate-400">{liveStatus?.values?.v_probe_mv !== undefined ? `${liveStatus.values.v_probe_mv} mV` : '--'}</span>
               </div>
@@ -624,13 +624,13 @@ export default function SensorHistory() {
       {/* Sensor Basic Profile Bar */}
       {
         sensorDetail && (
-          <div className="bg-white rounded-[1.5rem] shadow-sm ring-1 ring-black/[0.04] p-4 z-20 relative flex flex-wrap items-center gap-6 transition-all duration-500 ease-spring">
+          <div className="bg-surface-panel rounded-[2rem] shadow-volume-panel ring-1 ring-black/[0.04] p-4 z-20 relative flex flex-wrap items-center gap-6 transition-all duration-500 ease-spring">
             <div className="flex items-center gap-3 border-r border-black/5 pr-6">
               <div className="w-10 h-10 rounded-full bg-brand-blue/10 flex items-center justify-center text-brand-blue shrink-0">
                 <Database size={20} weight="duotone" />
               </div>
               <div className="flex flex-col">
-                <span className="font-bold text-text-main">{sensorDetail.name || "Unknown Sensor"}</span>
+                <span className="font-bold text-text-main">{sensorDetail.name || "Cảm biến không xác định"}</span>
                 <span className="text-xs font-semibold text-text-muted">{sensorDetail.sensorDeviceCode || sensorDetail.id}</span>
               </div>
             </div>
@@ -645,7 +645,7 @@ export default function SensorHistory() {
               <div className="flex flex-col gap-1">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Trạng thái</span>
                 <span className="text-sm font-bold flex items-center gap-1.5">
-                  {sensorDetail.isActive ? <span className="text-emerald-500 flex items-center gap-1"><div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></div> Active</span> : <span className="text-rose-500">Inactive</span>}
+                  {sensorDetail.isActive ? <span className="text-emerald-500 flex items-center gap-1"><div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></div> Hoạt động</span> : <span className="text-rose-500">Ngưng hoạt động</span>}
                 </span>
               </div>
               <div className="flex flex-col gap-1">
@@ -722,7 +722,7 @@ export default function SensorHistory() {
                 const sensorDisplayName = sensorObj?.name ? `${sensorObj.name} (${sensorObj.ttsId || ''})` : record.sensorDeviceId;
 
                 return (
-                  <div key={`${record.sensorDeviceId}-${record.timestamp}-${index}`} className={`history-row group flex flex-col xl:flex-row items-center bg-white rounded-[1.25rem] ring-1 transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] overflow-hidden gap-4 xl:gap-6 p-4 xl:p-5 ${isViolation ? 'ring-rose-200 bg-rose-50/20 shadow-[0_4px_20px_rgba(225,29,72,0.06)] hover:shadow-[0_12px_40px_rgba(225,29,72,0.1)] hover:-translate-y-0.5' : 'ring-black/[0.04] shadow-sm hover:shadow-[0_12px_40px_rgba(0,0,0,0.06)] hover:ring-black/10 hover:-translate-y-0.5'} ${isInvalid ? 'opacity-70 grayscale hover:grayscale-0' : ''}`}>
+                  <div key={`${record.sensorDeviceId}-${record.timestamp}-${index}`} className={`history-row group flex flex-col xl:flex-row items-center bg-white rounded-[1.25rem] ring-1 transition-all duration-500 ease-spring overflow-hidden gap-4 xl:gap-6 p-4 xl:p-5 ${isViolation ? 'ring-rose-200 bg-rose-50/20 shadow-[0_4px_20px_rgba(225,29,72,0.06)] hover:shadow-[0_12px_40px_rgba(225,29,72,0.1)] hover:-translate-y-0.5' : 'ring-black/[0.04] shadow-sm hover:shadow-[0_12px_40px_rgba(0,0,0,0.06)] hover:ring-black/10 hover:-translate-y-0.5'} ${isInvalid ? 'opacity-70 grayscale hover:grayscale-0' : ''}`}>
 
                     {/* Left: Time & Device */}
                     <div className="flex flex-col items-center xl:items-start justify-center gap-2.5 w-full xl:w-[320px] shrink-0 border-b xl:border-b-0 xl:border-r border-black/5 pb-4 xl:pb-0 xl:pr-6">
@@ -768,7 +768,7 @@ export default function SensorHistory() {
                       {/* pH */}
                       <div className="flex flex-col gap-1">
                         <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
-                          <TestTube size={14} className={record.values?.ViolatedMetrics?.includes('ph') ? 'text-rose-500' : 'text-emerald-500'} weight="fill" /> pH Level
+                          <TestTube size={14} className={record.values?.ViolatedMetrics?.includes('ph') ? 'text-rose-500' : 'text-emerald-500'} weight="fill" /> Độ pH
                         </span>
                         <div className="flex items-baseline gap-1 mt-1">
                           <span className={`text-3xl font-black tracking-tighter leading-none ${record.values?.ViolatedMetrics?.includes('ph') ? 'text-rose-600' : 'text-slate-800'}`}>
@@ -815,7 +815,7 @@ export default function SensorHistory() {
           ></div>
 
           {/* Outer Shell (Double-Bezel) - Wider and left aligned content */}
-          <div className="reboot-modal-card relative bg-white/40 dark:bg-black/5 p-2 rounded-[2.5rem] ring-1 ring-black/5 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.1)] overflow-hidden w-full max-w-[480px]">
+          <div className="reboot-modal-card relative bg-black/[0.02] p-2 rounded-[2.5rem] ring-1 ring-black/5 shadow-volume-panel overflow-hidden w-full max-w-[480px]">
             {/* Inner Core */}
             <div className="bg-white rounded-[calc(2.5rem-0.5rem)] w-full flex flex-col p-6 sm:p-8 shadow-[inset_0_1px_1px_rgba(255,255,255,1),0_4px_20px_rgba(0,0,0,0.03)] relative z-10">
 
@@ -835,7 +835,7 @@ export default function SensorHistory() {
               <div className="flex items-center justify-end w-full gap-3 pt-2">
                 <button
                   onClick={() => setShowRebootConfirm(false)}
-                  className="group py-3 px-6 bg-surface-base text-slate-600 font-bold text-sm rounded-xl ring-1 ring-inset ring-black/5 hover:bg-slate-100 hover:text-slate-800 transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] shadow-sm cursor-pointer"
+                  className="group py-3 px-6 bg-surface-base text-slate-600 font-bold text-sm rounded-xl ring-1 ring-inset ring-black/5 hover:bg-slate-100 hover:text-slate-800 transition-all duration-300 ease-spring active:scale-[0.96] shadow-sm cursor-pointer"
                 >
                   Hủy
                 </button>
@@ -844,7 +844,7 @@ export default function SensorHistory() {
                     setShowRebootConfirm(false);
                     executeReboot();
                   }}
-                  className="group py-3 px-6 bg-rose-500 text-white font-bold text-sm rounded-xl shadow-[0_8px_20px_-6px_rgba(244,63,94,0.4),inset_0_1px_1px_rgba(255,255,255,0.3)] hover:bg-rose-600 hover:shadow-[0_12px_24px_-8px_rgba(244,63,94,0.5),inset_0_1px_1px_rgba(255,255,255,0.4)] active:shadow-[0_2px_4px_rgba(244,63,94,0.3)] transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] flex items-center justify-center gap-2 cursor-pointer"
+                  className="group py-3 px-6 bg-rose-500 text-white font-bold text-sm rounded-xl shadow-volume-btn hover:bg-rose-600 hover:shadow-volume-btn-hover active:shadow-volume-btn-active transition-all duration-300 ease-spring active:scale-[0.96] flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Power size={16} weight="bold" className="transition-transform duration-500 group-hover:scale-110 group-hover:rotate-180" />
                   Khởi động lại

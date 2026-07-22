@@ -255,6 +255,9 @@ export default function Logs() {
           label: z.name
         }));
         setZones(mappedZones);
+        if (mappedZones.length > 0 && !zoneFilter && !hubFilter) {
+          setZoneFilter(mappedZones[0].value);
+        }
       } catch (error) {
         console.error("Failed to fetch zones", error);
       }
@@ -398,8 +401,10 @@ export default function Logs() {
 
   // Fetch when filters or page change
   useEffect(() => {
-    fetchHistory(currentPage);
-  }, [hubFilter, zoneFilter, sortFilter, startDateFilter, endDateFilter, currentPage, debouncedKeyword, codesFilter, isValidFilter]);
+    if (!isFetchingHubs) {
+      fetchHistory(currentPage);
+    }
+  }, [hubFilter, zoneFilter, sortFilter, startDateFilter, endDateFilter, currentPage, debouncedKeyword, codesFilter, isValidFilter, isFetchingHubs]);
 
   // Setup Polling (Interval only, no immediate fetch)
   useEffect(() => {
@@ -489,7 +494,8 @@ export default function Logs() {
               label="Mã log:"
               options={[
                 { value: "ALL", label: "Tất cả" },
-                { value: 300, label: "300 - Định kỳ" },
+                { value: 300, label: "300 - Định kỳ (Hub)" },
+                { value: 301, label: "301 - Định kỳ (Cảm biến)" },
                 { value: 101, label: "101 - Điều khiển Bật/Tắt" },
                 { value: 102, label: "102 - Tạo lịch trình" },
                 { value: 103, label: "103 - Sửa lịch trình" },
@@ -497,9 +503,11 @@ export default function Logs() {
                 { value: 105, label: "105 - Lưu & chạy lịch" },
                 { value: 111, label: "111 - Tạm dừng lịch" },
                 { value: 112, label: "112 - Tiếp tục lịch" },
+                { value: 114, label: "114 - Phản hồi lệnh (AirBlower)" },
+                { value: 115, label: "115 - Phản hồi lệnh (Feeder)" },
                 { value: 501, label: "501 - Cập nhật OTA" },
-                { value: 502, label: "502 - Hỏi phiên bản" },
-                { value: 999, label: "999 - Thiết bị Reboot" }
+                { value: 502, label: "502 - Kiểm tra phiên bản" },
+                { value: 999, label: "999 - Code 999" }
               ]}
               values={codesFilter.length === 0 ? ["ALL"] : codesFilter}
               onChange={(val) => {
@@ -766,15 +774,15 @@ export default function Logs() {
                       <div className={`flex flex-col md:flex-row md:items-start gap-4 mb-4 p-4 bg-white rounded-[1rem] shadow-[0_4px_20px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.04] cursor-text ${isNew ? flashClass : 'hover:shadow-[0_8px_30px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 transition-all duration-300 ease-spring'}`}>
 
                         {/* Metadata Column */}
-                        <div className="flex flex-row md:flex-col items-center md:items-start gap-3 md:gap-1.5 w-full md:w-32 shrink-0 md:border-r border-black/5 pr-3">
-                          <span className="text-slate-600 font-bold text-[11px] tracking-wider">{time}</span>
+                        <div className="flex flex-row md:flex-col items-center md:items-start gap-3 md:gap-2 w-full md:w-48 lg:w-56 shrink-0 md:border-r border-black/5 pr-3">
+                          <span className="text-slate-500 font-medium text-[11px] md:text-xs tracking-wide">{time}</span>
                           {(() => {
                             const isHub = item.deviceHubId != null;
-                            const identityLabel = isHub ? `Tủ: ${item.hubName || item.iotDeviceId}` : `Thiết bị: ${item.iotDeviceId}`;
-                            const identityColorClass = isHub ? 'text-indigo-600 bg-indigo-50 ring-indigo-200' : 'text-[#10B981] bg-[#10B981]/10 ring-[#10B981]/20';
+                            const rawIdentity = isHub ? (item.hubName || item.iotDeviceId) : item.iotDeviceId;
+                            const identityColorClass = isHub ? 'text-indigo-600 bg-indigo-50/80 ring-indigo-200/60' : 'text-emerald-600 bg-emerald-50/80 ring-emerald-200/60';
                             return (
-                              <span className={`${identityColorClass} font-bold text-[10px] px-1.5 py-0.5 rounded ring-1 truncate max-w-full uppercase tracking-widest shadow-sm`} title={identityLabel}>
-                                {identityLabel}
+                              <span className={`${identityColorClass} font-bold text-[10px] md:text-[11px] px-2.5 py-1 rounded-md ring-1 truncate max-w-full tracking-wide shadow-2xs`} title={rawIdentity}>
+                                {rawIdentity}
                               </span>
                             );
                           })()}
@@ -782,17 +790,17 @@ export default function Logs() {
                           {item.code !== undefined && item.code !== null && (() => {
                             const codeTrans = translateTelemetryCode(item.code);
                             return (
-                              <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded font-mono truncate max-w-full ${codeTrans.colorClass}`} title={codeTrans.label}>
-                                CODE: {item.code}
+                              <span className={`text-[10px] md:text-[11px] px-2.5 py-1 rounded-md truncate max-w-full shadow-2xs ${codeTrans.colorClass}`} title={codeTrans.label}>
+                                {item.code != null ? `${item.code} - ` : ''}{codeTrans.label}
                               </span>
                             );
                           })()}
 
-                          <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1 mt-0.5 ${item.delayMs > 5000 ? 'bg-rose-50 text-rose-500 ring-1 ring-rose-200 shadow-sm' : 'bg-surface-input text-text-muted ring-1 ring-black/5 shadow-sm'}`}>
+                          <span className={`text-[10px] px-2 py-0.5 rounded-md flex items-center gap-1 mt-0.5 ${item.delayMs > 5000 ? 'bg-rose-50/80 text-rose-600 font-bold ring-1 ring-rose-200/60 shadow-2xs' : 'bg-surface-input text-slate-500 font-medium ring-1 ring-black/5 shadow-2xs'}`}>
                             {item.delayMs}ms
                           </span>
                           {item.hasWarning && (
-                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1 mt-0.5 bg-amber-50 text-amber-600 ring-1 ring-amber-200 shadow-sm" title={item.warningMessage}>
+                            <span className="text-[10px] font-medium px-2 py-0.5 rounded-md flex items-center gap-1 mt-0.5 bg-amber-50/80 text-amber-600 ring-1 ring-amber-200/60 shadow-2xs" title={item.warningMessage}>
                               ⚠️ CẢNH BÁO
                             </span>
                           )}
@@ -841,7 +849,7 @@ export default function Logs() {
                   dateHeader = (
                     <div className="flex items-center gap-4 my-6 first:mt-2 w-full">
                       <div className="h-px bg-black/5 flex-1"></div>
-                      <span className="text-[10px] font-bold text-text-muted uppercase tracking-widest bg-surface-base px-2">
+                      <span className="text-[10px] font-medium text-text-muted uppercase tracking-widest bg-surface-base px-2">
                         {dateHeaderText}
                       </span>
                       <div className="h-px bg-black/5 flex-1"></div>
@@ -857,29 +865,29 @@ export default function Logs() {
                     <div className={`flex flex-col md:flex-row md:items-start gap-4 md:gap-6 py-4 px-5 mb-4 rounded-[1rem] shadow-[0_4px_20px_rgba(0,0,0,0.03)] ring-1 group ${item.isValid === false ? 'ring-rose-200 bg-rose-50/40' : 'ring-black/[0.04] bg-white'} ${isNew ? flashClass : 'hover:shadow-[0_8px_30px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 transition-all duration-300 ease-spring'}`}>
 
                       {/* Time, Network, Code */}
-                      <div className="flex flex-col items-start gap-3 w-full md:w-32 shrink-0 border-b md:border-b-0 md:border-r border-black/5 pb-3 md:pb-0 md:pr-4">
+                      <div className="flex flex-col items-start gap-3 w-full md:w-48 lg:w-56 shrink-0 border-b md:border-b-0 md:border-r border-black/5 pb-3 md:pb-0 md:pr-4">
                         <div className="flex items-center justify-between w-full md:justify-start md:gap-4">
-                          <span className="text-text-muted font-mono font-bold tracking-wide text-sm">{time}</span>
+                          <span className="text-slate-500 font-medium tracking-wide text-sm">{time}</span>
                           {isLag ? (
-                            <span className="flex items-center justify-center w-8 h-8 rounded-full bg-rose-50 text-rose-500 shadow-sm ring-1 ring-rose-100 shrink-0" title={`Độ trễ mạng: ${item.delayMs}ms`}>
+                            <span className="flex items-center justify-center w-8 h-8 rounded-full bg-rose-50/80 text-rose-600 shadow-sm ring-1 ring-rose-200/60 shrink-0" title={`Độ trễ mạng: ${item.delayMs}ms`}>
                               <WarningCircle size={20} weight="fill" />
                             </span>
                           ) : (
-                            <span className="flex items-center justify-center w-8 h-8 rounded-full bg-[#10B981]/10 text-[#10B981] shadow-sm ring-1 ring-[#10B981]/20 shrink-0" title={`Mạng ổn định: ${item.delayMs}ms`}>
-                              <div className="w-2.5 h-2.5 rounded-full bg-[#10B981] shadow-[0_0_8px_rgba(16,185,129,0.5)]"></div>
+                            <span className="flex items-center justify-center w-8 h-8 rounded-full bg-emerald-50/80 text-emerald-600 shadow-sm ring-1 ring-emerald-200/60 shrink-0" title={`Mạng ổn định: ${item.delayMs}ms`}>
+                              <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]"></div>
                             </span>
                           )}
                         </div>
-                        <div className={`text-[9px] font-bold uppercase tracking-widest px-2 py-1 rounded-md ${codeTrans.colorClass}`}>
+                        <div className={`text-[10px] md:text-[11px] tracking-wide px-2.5 py-1 rounded-md max-w-full truncate shadow-2xs ${codeTrans.colorClass}`}>
                           {item.code != null ? `${item.code} - ` : ''}{codeTrans.label}
                         </div>
                         {(() => {
                           const isHub = item.deviceHubId != null;
-                          const identityLabel = isHub ? `Tủ: ${item.hubName || item.iotDeviceId}` : `Thiết bị: ${item.iotDeviceId}`;
-                          const identityColorClass = isHub ? 'text-indigo-600 bg-indigo-50 ring-indigo-200' : 'text-[#10B981] bg-[#10B981]/10 ring-[#10B981]/20';
+                          const rawIdentity = isHub ? (item.hubName || item.iotDeviceId) : item.iotDeviceId;
+                          const identityColorClass = isHub ? 'text-indigo-600 bg-indigo-50/80 ring-indigo-200/60' : 'text-emerald-600 bg-emerald-50/80 ring-emerald-200/60';
                           return (
-                            <div className={`${identityColorClass} font-bold text-[9px] px-2 py-1 rounded-md ring-1 truncate max-w-full uppercase tracking-widest shadow-sm`} title={identityLabel}>
-                              {identityLabel}
+                            <div className={`${identityColorClass} font-bold text-[10px] md:text-[11px] px-2.5 py-1 rounded-md ring-1 truncate max-w-full tracking-wide shadow-2xs`} title={rawIdentity}>
+                              {rawIdentity}
                             </div>
                           );
                         })()}
@@ -1076,7 +1084,8 @@ export default function Logs() {
                   <MultiSelectDropdown
                     options={[
                       { value: "ALL", label: "Tất cả" },
-                      { value: 300, label: "300 - Định kỳ" },
+                      { value: 300, label: "300 - Định kỳ (Hub)" },
+                      { value: 301, label: "301 - Định kỳ (Cảm biến)" },
                       { value: 101, label: "101 - Điều khiển Bật/Tắt" },
                       { value: 102, label: "102 - Tạo lịch trình" },
                       { value: 103, label: "103 - Sửa lịch trình" },
@@ -1084,9 +1093,11 @@ export default function Logs() {
                       { value: 105, label: "105 - Lưu & chạy lịch" },
                       { value: 111, label: "111 - Tạm dừng lịch" },
                       { value: 112, label: "112 - Tiếp tục lịch" },
+                      { value: 114, label: "114 - Phản hồi lệnh (AirBlower)" },
+                      { value: 115, label: "115 - Phản hồi lệnh (Feeder)" },
                       { value: 501, label: "501 - Cập nhật OTA" },
-                      { value: 502, label: "502 - Hỏi phiên bản" },
-                      { value: 999, label: "999 - Thiết bị Reboot" }
+                      { value: 502, label: "502 - Kiểm tra phiên bản" },
+                      { value: 999, label: "999 - Code 999" }
                     ]}
                     values={codesFilter.length === 0 ? ["ALL"] : codesFilter}
                     onChange={(val) => {

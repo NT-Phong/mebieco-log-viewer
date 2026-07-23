@@ -503,8 +503,8 @@ export default function Logs() {
                 { value: 105, label: "105 - Lưu & chạy lịch" },
                 { value: 111, label: "111 - Tạm dừng lịch" },
                 { value: 112, label: "112 - Tiếp tục lịch" },
-                { value: 114, label: "114 - Phản hồi lệnh (AirBlower)" },
-                { value: 115, label: "115 - Phản hồi lệnh (Feeder)" },
+                { value: 114, label: "114 - Phản hồi lệnh (Feeder)" },
+                { value: 115, label: "115 - Phản hồi lệnh (AirBlower)" },
                 { value: 501, label: "501 - Cập nhật OTA" },
                 { value: 502, label: "502 - Kiểm tra phiên bản" },
                 { value: 999, label: "999 - Code 999" }
@@ -1093,8 +1093,8 @@ export default function Logs() {
                       { value: 105, label: "105 - Lưu & chạy lịch" },
                       { value: 111, label: "111 - Tạm dừng lịch" },
                       { value: 112, label: "112 - Tiếp tục lịch" },
-                      { value: 114, label: "114 - Phản hồi lệnh (AirBlower)" },
-                      { value: 115, label: "115 - Phản hồi lệnh (Feeder)" },
+                      { value: 114, label: "114 - Phản hồi lệnh (Feeder)" },
+                      { value: 115, label: "115 - Phản hồi lệnh (AirBlower)" },
                       { value: 501, label: "501 - Cập nhật OTA" },
                       { value: 502, label: "502 - Kiểm tra phiên bản" },
                       { value: 999, label: "999 - Code 999" }

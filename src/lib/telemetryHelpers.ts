@@ -84,3 +84,106 @@ export function translateTelemetryCode(code: number | null): { label: string, co
       };
   }
 }
+
+export interface TelemetryDeviceItem {
+  Index?: number;
+  DeviceId?: number | string;
+  DeviceName?: string;
+  Status?: string | number | boolean;
+  Weight?: number;
+  Message?: string;
+  [key: string]: any;
+}
+
+export interface TelemetryVfdData {
+  Message?: string;
+  Messsage?: string;
+  ErrorCode?: number;
+  IsConnected?: boolean;
+  [key: string]: any;
+}
+
+export interface ParsedTelemetryPayload {
+  code?: number | null;
+  timestamp?: number | string | null;
+  childDevices: TelemetryDeviceItem[];
+  vfdData: TelemetryVfdData | null;
+  raw: any;
+}
+
+export function parseTelemetryPayload(raw: any): ParsedTelemetryPayload {
+  let parsed = raw;
+  if (typeof raw === 'string') {
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      parsed = raw;
+    }
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    return {
+      code: null,
+      timestamp: null,
+      childDevices: [],
+      vfdData: null,
+      raw: parsed
+    };
+  }
+
+  // Support DeviceData (new), Data (legacy), devices, deviceData
+  const rawDevices = parsed.DeviceData ?? parsed.Data ?? parsed.devices ?? parsed.deviceData ?? parsed.data ?? [];
+  const childDevices: TelemetryDeviceItem[] = Array.isArray(rawDevices) ? rawDevices : [];
+
+  // Support VfdData (new), vfdData, VFD
+  const rawVfd = parsed.VfdData ?? parsed.vfdData ?? parsed.VFD ?? null;
+  let vfdData: TelemetryVfdData | null = null;
+  if (rawVfd && typeof rawVfd === 'object') {
+    vfdData = {
+      ...rawVfd,
+      Message: rawVfd.Message || rawVfd.Messsage || rawVfd.message || undefined,
+      ErrorCode: rawVfd.ErrorCode ?? rawVfd.errorCode ?? 0,
+      IsConnected: rawVfd.IsConnected !== undefined ? Boolean(rawVfd.IsConnected) : (rawVfd.isConnected !== undefined ? Boolean(rawVfd.isConnected) : true)
+    };
+  }
+
+  const code = parsed.Code ?? parsed.code ?? null;
+  const timestamp = parsed.TimeStamp ?? parsed.timestamp ?? null;
+
+  return {
+    code,
+    timestamp,
+    childDevices,
+    vfdData,
+    raw: parsed
+  };
+}
+
+export type DeviceStateCategory = 'running' | 'stopped' | 'fault' | 'unknown';
+
+export function normalizeDeviceStatus(status: any): {
+  category: DeviceStateCategory;
+  displayStatus: string;
+  isOnline: boolean;
+} {
+  if (status === null || status === undefined) {
+    return { category: 'unknown', displayStatus: 'N/A', isOnline: false };
+  }
+
+  const str = String(status).trim().toUpperCase();
+
+  if (str === 'ON' || str === '1' || str === 'RUN' || str === 'RUNNING' || status === true) {
+    return { category: 'running', displayStatus: 'ON', isOnline: true };
+  }
+
+  if (str === 'OFF' || str === '0' || str === 'STOP' || str === 'STOPPED' || status === false) {
+    return { category: 'stopped', displayStatus: 'OFF', isOnline: false };
+  }
+
+  if (str === 'ERR' || str === 'ERROR' || str === 'FAULT' || str === '3' || str === '-1') {
+    return { category: 'fault', displayStatus: str === '3' ? 'ERR' : str, isOnline: false };
+  }
+
+  return { category: 'unknown', displayStatus: str, isOnline: false };
+}
+

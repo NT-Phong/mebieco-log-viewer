@@ -44,12 +44,14 @@ export default function ActivityLogItem({ log }: ActivityLogItemProps) {
           {timeStr}
         </span>
         
-        <div className={`flex items-center gap-1.5 px-2 py-1 rounded-md ring-1 shadow-sm w-fit ${actor.bg}`}>
+        <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md ring-1 shadow-2xs w-fit max-w-full ${actor.bg}`} title={`Người thực hiện: ${log.actorName?.trim() || '—'}`}>
           {actor.icon}
-          <span className="text-[10px] font-bold uppercase tracking-wider">{actor.label}</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider truncate max-w-[120px]">
+            {log.actorName?.trim() || actor.label}
+          </span>
         </div>
 
-        <div className={`flex items-center gap-1.5 px-2 py-1 rounded-md ring-1 shadow-sm w-fit mt-0.5 ${isSuccess ? 'bg-emerald-50 text-emerald-600 ring-emerald-200' : 'bg-rose-50 text-rose-500 ring-rose-200'}`}>
+        <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md ring-1 shadow-2xs w-fit mt-0.5 ${isSuccess ? 'bg-emerald-50 text-emerald-600 ring-emerald-200' : 'bg-rose-50 text-rose-500 ring-rose-200'}`}>
           {isSuccess ? <CheckCircle size={14} weight="bold" /> : <WarningCircle size={14} weight="bold" />}
           <span className="text-[10px] font-bold uppercase tracking-wider">
             {isSuccess ? 'Thành công' : 'Thất bại'}

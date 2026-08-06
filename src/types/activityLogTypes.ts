@@ -38,6 +38,7 @@ export interface DeviceActivityLog {
 
   createdAt: string;
   createdBy?: string;
+  actorName?: string | null;
 }
 
 export interface GetActivityLogsParams {

@@ -39,46 +39,49 @@ export default function ActivityLogItem({ log }: ActivityLogItemProps) {
     <div className="flex flex-col md:flex-row md:items-start gap-4 mb-4 p-4 bg-white rounded-2xl shadow-volume-panel ring-1 ring-black/[0.04] transition-all duration-300 ease-spring hover:shadow-[0_8px_30px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 group">
       
       {/* CỘT TRÁI: METADATA */}
-      <div className="flex flex-row md:flex-col items-center md:items-start gap-3 md:gap-2 w-full md:w-36 shrink-0 md:border-r border-black/5 pr-3">
+      <div className="flex flex-wrap md:flex-col items-center md:items-start gap-2.5 md:gap-2 w-full md:w-56 lg:w-64 shrink-0 md:border-r border-black/5 md:pr-4">
         <span className="text-slate-600 font-bold text-[11px] tracking-wider">
           {timeStr}
         </span>
         
-        <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md ring-1 shadow-2xs w-fit max-w-full ${actor.bg}`} title={`Người thực hiện: ${log.actorName?.trim() || '—'}`}>
-          {actor.icon}
-          <span className="text-[10px] font-bold uppercase tracking-wider truncate max-w-[120px]">
+        <div 
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg ring-1 shadow-2xs max-w-full ${actor.bg}`} 
+          title={`Người thực hiện: ${log.actorName?.trim() || actor.label}`}
+        >
+          <span className="shrink-0">{actor.icon}</span>
+          <span className="text-[11px] font-bold tracking-wide truncate max-w-full">
             {log.actorName?.trim() || actor.label}
           </span>
         </div>
 
-        <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md ring-1 shadow-2xs w-fit mt-0.5 ${isSuccess ? 'bg-emerald-50 text-emerald-600 ring-emerald-200' : 'bg-rose-50 text-rose-500 ring-rose-200'}`}>
+        <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg ring-1 shadow-2xs w-fit ${isSuccess ? 'bg-emerald-50 text-emerald-600 ring-emerald-200' : 'bg-rose-50 text-rose-500 ring-rose-200'}`}>
           {isSuccess ? <CheckCircle size={14} weight="bold" /> : <WarningCircle size={14} weight="bold" />}
-          <span className="text-[10px] font-bold uppercase tracking-wider">
+          <span className="text-[10.5px] font-bold uppercase tracking-wider">
             {isSuccess ? 'Thành công' : 'Thất bại'}
           </span>
         </div>
       </div>
 
       {/* CỘT PHẢI: NỘI DUNG CHÍNH */}
-      <div className="flex-1 min-w-0 md:mt-1">
-        <div className="mb-2">
-          <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider truncate block w-full" title={breadcrumb}>
+      <div className="flex-1 min-w-0 md:mt-0.5">
+        <div className="mb-1.5">
+          <span className="text-[11px] font-semibold text-text-muted/80 tracking-wider truncate block w-full" title={breadcrumb}>
             {breadcrumb}
           </span>
         </div>
 
-        <h4 className="text-sm font-bold text-text-main mb-1 truncate" title={log.action}>
+        <h4 className="text-sm font-bold text-text-main mb-1" title={log.action}>
           {log.action}
         </h4>
 
         {log.actionDetail && (
-          <p className="text-[12px] text-slate-600 leading-relaxed truncate max-w-full" title={log.actionDetail}>
+          <p className="text-[12.5px] text-slate-600 leading-relaxed break-words" title={log.actionDetail}>
             {log.actionDetail}
           </p>
         )}
 
         {!isSuccess && log.errorMessage && (
-          <div className="mt-3 p-2.5 bg-rose-50/50 rounded-xl ring-1 ring-rose-100 flex items-start gap-2 shadow-[inset_0_2px_4px_rgba(255,255,255,0.5)]">
+          <div className="mt-3 p-2.5 bg-rose-50/60 rounded-xl ring-1 ring-rose-100 flex items-start gap-2 shadow-[inset_0_2px_4px_rgba(255,255,255,0.5)]">
             <WarningCircle size={14} weight="fill" className="text-rose-500 shrink-0 mt-0.5" />
             <p className="text-[11.5px] font-medium text-rose-600 leading-snug break-words">
               {log.errorMessage}

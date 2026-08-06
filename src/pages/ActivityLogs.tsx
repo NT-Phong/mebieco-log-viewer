@@ -401,9 +401,10 @@ export default function ActivityLogs() {
             <div className="flex flex-col gap-4">
               {[...Array(5)].map((_, i) => (
                 <div key={i} className="flex flex-col md:flex-row md:items-start gap-4 p-4 bg-white/40 rounded-2xl ring-1 ring-black/[0.03] animate-pulse">
-                  <div className="flex flex-row md:flex-col gap-3 w-full md:w-36 shrink-0 md:border-r border-black/5 pr-3">
-                    <div className="h-4 w-20 bg-black/5 rounded"></div>
-                    <div className="h-6 w-24 bg-black/5 rounded-md mt-1"></div>
+                  <div className="flex flex-wrap md:flex-col gap-2.5 md:gap-2 w-full md:w-56 lg:w-64 shrink-0 md:border-r border-black/5 md:pr-4">
+                    <div className="h-4 w-28 bg-black/5 rounded"></div>
+                    <div className="h-6 w-36 bg-black/5 rounded-lg"></div>
+                    <div className="h-6 w-24 bg-black/5 rounded-lg"></div>
                   </div>
                   <div className="flex-1 flex flex-col gap-3">
                     <div className="h-4 w-1/3 bg-black/5 rounded"></div>

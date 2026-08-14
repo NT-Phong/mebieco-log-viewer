@@ -3,11 +3,14 @@ import type { SensorDataHistoryDto } from "../../types/sensor";
 import { Desktop, WifiHigh, Cpu, Clock, CloudCheck, HardDrives, Power, ArrowsClockwise, Drop, TestTube, Thermometer, Spinner, Check } from "@phosphor-icons/react";
 
 export interface SensorInfo {
-  value: string; // Sensor Device ID
+  value: string; // Sensor Device ID / Query ID
   label: string;
   name?: string;
   ttsId?: string;
+  sensorTTSId?: string;
   sensorDeviceCode?: string;
+  sensorDeviceId?: string;
+  deviceId?: string;
   pondName?: string;
   hostName?: string;
   installationDate?: string;
@@ -40,6 +43,78 @@ const formatUptime = (totalSeconds?: number) => {
   return [{ value: s, unit: 's' }];
 };
 
+const isGuid = (val?: string) => {
+  if (!val) return false;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val.trim());
+};
+
+const getPropCaseInsensitive = (obj: any, ...propNames: string[]): string | undefined => {
+  if (!obj || typeof obj !== "object") return undefined;
+  for (const name of propNames) {
+    if (obj[name] !== undefined && obj[name] !== null && String(obj[name]).trim() !== "") {
+      return String(obj[name]).trim();
+    }
+  }
+  const lowerPropNames = propNames.map(p => p.toLowerCase());
+  for (const key of Object.keys(obj)) {
+    if (lowerPropNames.includes(key.toLowerCase())) {
+      const val = obj[key];
+      if (val !== undefined && val !== null && String(val).trim() !== "") {
+        return String(val).trim();
+      }
+    }
+  }
+  return undefined;
+};
+
+const resolveSensorDeviceId = (sensor: SensorInfo, liveStatus?: SensorDataHistoryDto | null): string => {
+  // 1. Kiểm tra trường SensorTTSId (test-devices-6, test-iot-sensor-01, sensor-test-1) từ sensor hoặc raw object
+  const directTtsId = getPropCaseInsensitive(sensor, "sensorTTSId", "sensorTtsId", "ttsId", "sensorTTS") ||
+                      getPropCaseInsensitive((sensor as any).raw, "sensorTTSId", "sensorTtsId", "ttsId", "sensorTTS");
+  if (directTtsId && !isGuid(directTtsId)) {
+    return directTtsId;
+  }
+
+  // 2. Live status telemetry sensorDeviceId (từ MQTT / Azure IoT Hub)
+  if (liveStatus?.sensorDeviceId && !isGuid(liveStatus.sensorDeviceId)) {
+    return liveStatus.sensorDeviceId;
+  }
+
+  // 3. sensorDeviceId / deviceId trực tiếp từ API
+  const directDevId = getPropCaseInsensitive(sensor, "sensorDeviceId", "deviceId") ||
+                      getPropCaseInsensitive((sensor as any).raw, "sensorDeviceId", "deviceId");
+  if (directDevId && !isGuid(directDevId)) {
+    return directDevId;
+  }
+
+  // 4. Nếu tên tự sinh theo mẫu "Auto-Created [deviceId]" -> trích xuất deviceId
+  if (sensor.name) {
+    const match = sensor.name.match(/^Auto-Created\s+(.+)$/i);
+    if (match && match[1] && !isGuid(match[1])) {
+      return match[1].trim();
+    }
+  }
+
+  // 5. Sensor Device Code (mã code phần cứng)
+  const directCode = getPropCaseInsensitive(sensor, "sensorDeviceCode", "deviceCode", "code") ||
+                     getPropCaseInsensitive((sensor as any).raw, "sensorDeviceCode", "deviceCode", "code");
+  if (directCode && !isGuid(directCode)) {
+    return directCode;
+  }
+
+  // 6. Name nếu là mã ngắn (ví dụ: sensor-test-1)
+  if (sensor.name && !isGuid(sensor.name) && (sensor.name.includes("-") || sensor.name.includes("_") || /^[A-Z0-9_-]+$/i.test(sensor.name))) {
+    return sensor.name;
+  }
+
+  // 7. sensor.value nếu không phải GUID
+  if (sensor.value && !isGuid(sensor.value)) {
+    return sensor.value;
+  }
+
+  return directTtsId || directDevId || directCode || sensor.name || "";
+};
+
 export const SensorLiveRow: React.FC<SensorLiveRowProps> = ({
   sensor,
   liveStatus,
@@ -67,6 +142,8 @@ export const SensorLiveRow: React.FC<SensorLiveRowProps> = ({
   const displayName = sensor.name
     ? (sensorCode ? `${sensor.name} (${sensorCode})` : sensor.name)
     : sensor.value;
+
+  const displayDeviceId = resolveSensorDeviceId(sensor, liveStatus);
 
   const handleSyncClick = () => {
     setIsSyncing(true);
@@ -98,13 +175,24 @@ export const SensorLiveRow: React.FC<SensorLiveRowProps> = ({
                 <Desktop size={20} className="text-brand-blue" weight="fill" />
               </div>
               <div className="flex flex-col min-w-0">
-                <div className="flex items-center gap-2 mb-0.5">
+                <div className="flex flex-wrap items-center gap-2 mb-0.5">
                   <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-brand-blue">
                     Trạng thái hệ thống
                   </span>
                   {sensor.pondName && (
-                    <span className="px-2 py-0.5 bg-black/[0.04] text-text-muted text-[10px] font-medium rounded-md">
-                      Ao: {sensor.pondName}
+                    <span 
+                      className="px-2 py-0.5 bg-black/[0.04] text-text-muted text-[10px] font-medium rounded-md"
+                      title={`Ao nuôi: ${sensor.pondName}`}
+                    >
+                      {sensor.pondName}
+                    </span>
+                  )}
+                  {displayDeviceId && (
+                    <span 
+                      className="inline-flex items-center px-2 py-0.5 bg-slate-50 text-slate-700 text-[10px] sm:text-[10.5px] font-mono font-semibold rounded-md ring-1 ring-black/[0.04] shadow-2xs select-all" 
+                      title={`Device ID: ${displayDeviceId}`}
+                    >
+                      {displayDeviceId}
                     </span>
                   )}
                 </div>
@@ -134,12 +222,22 @@ export const SensorLiveRow: React.FC<SensorLiveRowProps> = ({
                 ? 'bg-emerald-500/[0.06] ring-emerald-500/20 shadow-2xs' 
                 : 'bg-rose-500/[0.05] ring-rose-500/15 opacity-70'
             }`}>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-start gap-1.5">
                 <span className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
                   isOnline ? 'text-emerald-700' : 'text-rose-600'
                 }`}>
                   <WifiHigh size={15} weight="bold" /> Tín hiệu WiFi
                 </span>
+                {isOnline && liveStatus?.values?.wifi_ssid && (
+                  <>
+                    <span className="text-emerald-600/30 text-[10px] sm:text-[11px]">•</span>
+                    <span className={`text-[10px] sm:text-[11px] font-medium truncate max-w-[100px] ${
+                      isOnline ? 'text-emerald-700/70' : 'text-rose-400/80'
+                    }`} title={String(liveStatus.values.wifi_ssid)}>
+                      {liveStatus.values.wifi_ssid}
+                    </span>
+                  </>
+                )}
               </div>
               <div>
                 <div className={`text-lg sm:text-xl font-black tracking-tight ${

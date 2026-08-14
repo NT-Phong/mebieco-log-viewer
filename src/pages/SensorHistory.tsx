@@ -163,22 +163,50 @@ export default function SensorHistory() {
   useEffect(() => {
     const filteredSensors = allSensors.filter(s => !pondFilter || s.pondId === pondFilter);
     const mapped: SensorInfo[] = filteredSensors.map((s: any) => {
-      const code = s.sensorTTSId || s.sensorDeviceCode;
+      const getProp = (obj: any, ...keys: string[]) => {
+        if (!obj || typeof obj !== "object") return undefined;
+        for (const k of keys) {
+          if (obj[k] !== undefined && obj[k] !== null && String(obj[k]).trim() !== "") {
+            return String(obj[k]).trim();
+          }
+        }
+        const lowerKeys = keys.map(k => k.toLowerCase());
+        for (const k of Object.keys(obj)) {
+          if (lowerKeys.includes(k.toLowerCase())) {
+            const val = obj[k];
+            if (val !== undefined && val !== null && String(val).trim() !== "") {
+              return String(val).trim();
+            }
+          }
+        }
+        return undefined;
+      };
+
+      const ttsId = getProp(s, "sensorTTSId", "sensorTtsId", "ttsId", "sensorTTS");
+      const deviceCode = getProp(s, "sensorDeviceCode", "deviceCode", "code");
+      const devId = getProp(s, "sensorDeviceId", "deviceId");
+      const cleanDeviceId = ttsId || devId || deviceCode;
+
+      const code = deviceCode || ttsId;
       const labelText = s.name
         ? (code ? `${s.name} (${code})` : s.name)
-        : (s.sensorDeviceId || s.id);
+        : (cleanDeviceId || s.id);
 
       return {
-        value: s.id || s.sensorDeviceId,
+        value: s.id || cleanDeviceId,
         label: labelText,
         name: s.name,
-        ttsId: s.sensorTTSId,
-        sensorDeviceCode: s.sensorDeviceCode,
-        pondName: s.pondName,
-        hostName: s.hostName,
-        installationDate: s.installationDate,
-        batteryLevel: s.batteryLevel,
-        isActive: s.isActive
+        ttsId: ttsId,
+        sensorTTSId: ttsId,
+        sensorDeviceCode: deviceCode,
+        sensorDeviceId: cleanDeviceId,
+        deviceId: cleanDeviceId,
+        pondName: s.pondName || s.PondName,
+        hostName: s.hostName || s.HostName,
+        installationDate: s.installationDate || s.InstallationDate,
+        batteryLevel: s.batteryLevel ?? s.BatteryLevel,
+        isActive: s.isActive ?? s.IsActive,
+        raw: s
       };
     });
     setSensors(mapped);

@@ -10,7 +10,8 @@ import { DateTimePicker } from "../components/DateTimePicker";
 import { useToast } from "../contexts/ToastContext";
 import MultiSelectDropdown from "../components/ui/MultiSelectDropdown";
 import JsonTreeViewer from "../components/ui/JsonTreeViewer";
-import { translateTelemetryCode } from "../lib/telemetryHelpers";
+import { translateTelemetryCode, TELEMETRY_CODE_OPTIONS } from "../lib/telemetryHelpers";
+import SensorOfflineBatchCard from "../components/ui/SensorOfflineBatchCard";
 import { useSearchParams } from "react-router-dom";
 
 gsap.registerPlugin(useGSAP);
@@ -289,6 +290,7 @@ export default function Logs() {
       };
 
       const EMPTY_GUID = '00000000-0000-0000-0000-000000000000';
+      const isSensorOnlyCodeFilter = codesFilter.length > 0 && codesFilter.every(c => c === 510 || c === 301 || String(c) === "510" || String(c) === "301");
 
       if (debouncedKeyword?.trim()) {
         params.deviceId = debouncedKeyword.trim();
@@ -299,6 +301,11 @@ export default function Logs() {
           // If code filter is active and the selected hub has a deviceId, filter by deviceId instead of deviceHubId
           if (codesFilter.length > 0 && selectedHub?.deviceId) {
             params.deviceId = selectedHub.deviceId;
+          } else if (isSensorOnlyCodeFilter) {
+            // Code 510/301 are sensor records (deviceHubId: null). If zoneFilter is selected, send zoneId instead of deviceHubId
+            if (zoneFilter && zoneFilter !== EMPTY_GUID) {
+              params.zoneId = zoneFilter;
+            }
           } else {
             params.deviceHubId = hubFilter;
           }
@@ -316,7 +323,10 @@ export default function Logs() {
       }
 
       if (codesFilter.length > 0) {
-        params.codes = codesFilter as number[];
+        const filteredCodes = codesFilter.filter(c => c !== "ALL").map(c => Number(c)).filter(c => !isNaN(c));
+        if (filteredCodes.length > 0) {
+          params.codes = filteredCodes;
+        }
       }
       if (isValidFilter === 'true') {
         params.isValid = true;
@@ -506,23 +516,7 @@ export default function Logs() {
 
             <MultiSelectDropdown
               label="Mã log:"
-              options={[
-                { value: "ALL", label: "Tất cả" },
-                { value: 300, label: "300 - Định kỳ (Hub)" },
-                { value: 301, label: "301 - Định kỳ (Cảm biến)" },
-                { value: 101, label: "101 - Điều khiển Bật/Tắt" },
-                { value: 102, label: "102 - Tạo lịch trình" },
-                { value: 103, label: "103 - Sửa lịch trình" },
-                { value: 104, label: "104 - Xóa lịch trình" },
-                { value: 105, label: "105 - Lưu & chạy lịch" },
-                { value: 111, label: "111 - Tạm dừng lịch" },
-                { value: 112, label: "112 - Tiếp tục lịch" },
-                { value: 114, label: "114 - Phản hồi lệnh (Feeder)" },
-                { value: 115, label: "115 - Phản hồi lệnh (AirBlower)" },
-                { value: 501, label: "501 - Cập nhật OTA" },
-                { value: 502, label: "502 - Kiểm tra phiên bản" },
-                { value: 999, label: "999 - Code 999" }
-              ]}
+              options={TELEMETRY_CODE_OPTIONS}
               values={codesFilter.length === 0 ? ["ALL"] : codesFilter}
               onChange={(val) => {
                 let newValues = val;
@@ -929,6 +923,11 @@ export default function Logs() {
                               <pre className="text-[11px] font-mono text-rose-200/90 whitespace-pre-wrap break-all">{item.rawPacket?.rawPayload || JSON.stringify(item.rawPacket, null, 2)}</pre>
                             </div>
                           </div>
+                        ) : item.code === 510 || item.rawPacket?.IsOfflineData === true ? (
+                          <SensorOfflineBatchCard
+                            payload={item.rawPacket}
+                            deviceId={item.iotDeviceId || item.hubIotDeviceId}
+                          />
                         ) : item.code === 300 || item.code == null ? (
                           <div className="flex flex-col gap-3">
                             {/* VFD (Biến tần) Status Card if present */}
@@ -1031,7 +1030,7 @@ export default function Logs() {
                               })}
                             </div>
                           </div>
-                        ) : [101, 102, 103, 104, 105, 111, 112, 501, 502, 999].includes(item.code) ? (
+                        ) : [101, 102, 103, 104, 105, 111, 112, 501, 502, 507, 999].includes(item.code) ? (
                           <div className="text-sm font-medium text-slate-700 bg-slate-50/50 px-4 py-3 rounded-xl ring-1 ring-slate-100 shadow-sm">
                             <div className="text-slate-500 font-bold uppercase tracking-wider text-[10px] mb-2 flex items-center gap-1.5">
                               <ArrowRight size={14} weight="bold" className="text-slate-400" />
@@ -1158,23 +1157,7 @@ export default function Logs() {
                 <div className="flex flex-col gap-2 flex-1">
                   <span className="text-xs font-bold text-text-muted">Mã log</span>
                   <MultiSelectDropdown
-                    options={[
-                      { value: "ALL", label: "Tất cả" },
-                      { value: 300, label: "300 - Định kỳ (Hub)" },
-                      { value: 301, label: "301 - Định kỳ (Cảm biến)" },
-                      { value: 101, label: "101 - Điều khiển Bật/Tắt" },
-                      { value: 102, label: "102 - Tạo lịch trình" },
-                      { value: 103, label: "103 - Sửa lịch trình" },
-                      { value: 104, label: "104 - Xóa lịch trình" },
-                      { value: 105, label: "105 - Lưu & chạy lịch" },
-                      { value: 111, label: "111 - Tạm dừng lịch" },
-                      { value: 112, label: "112 - Tiếp tục lịch" },
-                      { value: 114, label: "114 - Phản hồi lệnh (Feeder)" },
-                      { value: 115, label: "115 - Phản hồi lệnh (AirBlower)" },
-                      { value: 501, label: "501 - Cập nhật OTA" },
-                      { value: 502, label: "502 - Kiểm tra phiên bản" },
-                      { value: 999, label: "999 - Code 999" }
-                    ]}
+                    options={TELEMETRY_CODE_OPTIONS}
                     values={codesFilter.length === 0 ? ["ALL"] : codesFilter}
                     onChange={(val) => {
                       let newValues = val;

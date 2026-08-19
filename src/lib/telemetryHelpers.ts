@@ -72,6 +72,16 @@ export function translateTelemetryCode(code: number | null): { label: string, co
         label: 'KIỂM TRA PHIÊN BẢN',
         colorClass: 'bg-indigo-50/80 text-indigo-600 ring-1 ring-indigo-200/60 shadow-2xs font-medium'
       };
+    case 507:
+      return {
+        label: 'KHỞI ĐỘNG LẠI THIẾT BỊ',
+        colorClass: 'bg-amber-50/80 text-amber-700 ring-1 ring-amber-200/70 shadow-2xs font-medium'
+      };
+    case 510:
+      return {
+        label: 'DỮ LIỆU NGOẠI TUYẾN (SENSOR)',
+        colorClass: 'bg-purple-50/80 text-purple-700 ring-1 ring-purple-200/70 shadow-2xs font-medium'
+      };
     case 999:
       return {
         label: 'CODE 999',
@@ -83,6 +93,50 @@ export function translateTelemetryCode(code: number | null): { label: string, co
         colorClass: 'bg-slate-50/80 text-slate-500 ring-1 ring-slate-200/60 shadow-2xs font-medium'
       };
   }
+}
+
+export interface TelemetryCodeOption {
+  value: number | string;
+  label: string;
+}
+
+export const TELEMETRY_CODE_OPTIONS: TelemetryCodeOption[] = [
+  { value: "ALL", label: "Tất cả" },
+  { value: 300, label: "300 - Định kỳ (Hub)" },
+  { value: 301, label: "301 - Định kỳ (Cảm biến)" },
+  { value: 101, label: "101 - Điều khiển Bật/Tắt" },
+  { value: 102, label: "102 - Tạo lịch trình" },
+  { value: 103, label: "103 - Sửa lịch trình" },
+  { value: 104, label: "104 - Xóa lịch trình" },
+  { value: 105, label: "105 - Lưu & chạy lịch" },
+  { value: 111, label: "111 - Tạm dừng lịch" },
+  { value: 112, label: "112 - Tiếp tục lịch" },
+  { value: 114, label: "114 - Phản hồi lệnh (Feeder)" },
+  { value: 115, label: "115 - Phản hồi lệnh (AirBlower)" },
+  { value: 501, label: "501 - Cập nhật OTA" },
+  { value: 502, label: "502 - Kiểm tra phiên bản" },
+  { value: 507, label: "507 - Khởi động lại thiết bị" },
+  { value: 510, label: "510 - Dữ liệu ngoại tuyến (Cảm biến)" },
+  { value: 999, label: "999 - Code 999" }
+];
+
+export interface SensorOfflineRecord {
+  TimeStamp: number; // Unix timestamp in seconds
+  ph?: number;
+  temp?: number;
+  do?: number;
+  [key: string]: any;
+}
+
+export interface SensorOfflineBatchPayload {
+  HostName?: string;
+  DeviceId?: string;
+  Code?: number;
+  TimeStamp?: number;
+  IsOfflineData?: boolean;
+  BatchSize?: number;
+  OfflineRecords?: SensorOfflineRecord[];
+  [key: string]: any;
 }
 
 export interface TelemetryDeviceItem {

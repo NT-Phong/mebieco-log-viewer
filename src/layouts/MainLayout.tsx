@@ -1,4 +1,4 @@
-import { Terminal, Gear, SignOut, CaretDoubleLeft, List, ChartLineUp, ToggleRight, Waveform, Scales } from "@phosphor-icons/react";
+import { Terminal, Gear, SignOut, CaretDoubleLeft, List, ChartLineUp, ToggleRight, Waveform, Scales, CalendarCheck } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 import { Outlet, NavLink } from "react-router-dom";
 import gsap from "gsap";
@@ -99,11 +99,11 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
       {/* Mobile Nav Overlay Menu */}
       {isMobileMenuOpen && (
         <div className="mobile-nav-overlay fixed inset-0 z-40 bg-white/95 backdrop-blur-3xl flex flex-col px-6 py-24 md:hidden">
-          <nav className="flex-1 flex flex-col gap-4 mt-8">
+          <nav className="flex-1 flex flex-col gap-3 mt-4">
             <NavLink
               to="/logs"
               onClick={() => setIsMobileMenuOpen(false)}
-              className={({ isActive }) => `mobile-nav-link group flex items-center justify-start px-6 py-4 text-base font-semibold rounded-2xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
+              className={({ isActive }) => `mobile-nav-link group flex items-center justify-start px-6 py-3.5 text-base font-semibold rounded-2xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
             >
               <div className="flex items-center gap-3">
                 <Terminal size={22} weight="regular" />
@@ -114,7 +114,7 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
             <NavLink
               to="/activity-logs"
               onClick={() => setIsMobileMenuOpen(false)}
-              className={({ isActive }) => `mobile-nav-link group flex items-center justify-start px-6 py-4 text-base font-semibold rounded-2xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
+              className={({ isActive }) => `mobile-nav-link group flex items-center justify-start px-6 py-3.5 text-base font-semibold rounded-2xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
             >
               <div className="flex items-center gap-3">
                 <ToggleRight size={22} weight="regular" />
@@ -123,9 +123,20 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
             </NavLink>
 
             <NavLink
+              to="/schedule-history"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className={({ isActive }) => `mobile-nav-link group flex items-center justify-start px-6 py-3.5 text-base font-semibold rounded-2xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
+            >
+              <div className="flex items-center gap-3">
+                <CalendarCheck size={22} weight="regular" />
+                <span>Lịch sử Lịch trình</span>
+              </div>
+            </NavLink>
+
+            <NavLink
               to="/sensor-history"
               onClick={() => setIsMobileMenuOpen(false)}
-              className={({ isActive }) => `mobile-nav-link group flex items-center justify-start px-6 py-4 text-base font-semibold rounded-2xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
+              className={({ isActive }) => `mobile-nav-link group flex items-center justify-start px-6 py-3.5 text-base font-semibold rounded-2xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
             >
               <div className="flex items-center gap-3">
                 <Waveform size={22} weight="regular" />
@@ -136,7 +147,7 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
             <NavLink
               to="/scale-realtime"
               onClick={() => setIsMobileMenuOpen(false)}
-              className={({ isActive }) => `mobile-nav-link group flex items-center justify-start px-6 py-4 text-base font-semibold rounded-2xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
+              className={({ isActive }) => `mobile-nav-link group flex items-center justify-start px-6 py-3.5 text-base font-semibold rounded-2xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
             >
               <div className="flex items-center gap-3">
                 <Scales size={22} weight="regular" />
@@ -147,7 +158,7 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
             <NavLink
               to="/analytics"
               onClick={() => setIsMobileMenuOpen(false)}
-              className={({ isActive }) => `mobile-nav-link group flex items-center justify-start px-6 py-4 text-base font-semibold rounded-2xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
+              className={({ isActive }) => `mobile-nav-link group flex items-center justify-start px-6 py-3.5 text-base font-semibold rounded-2xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
             >
               <div className="flex items-center gap-3">
                 <ChartLineUp size={22} weight="regular" />
@@ -207,11 +218,11 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 px-4 py-8 flex flex-col gap-2">
+        <nav className="flex-1 px-4 py-6 flex flex-col gap-1.5 overflow-y-auto">
 
           <NavLink
             to="/logs"
-            className={({ isActive }) => `group flex items-center ${isCollapsed ? 'justify-center px-0 py-3.5 mx-2' : 'justify-start px-5 py-3.5'} text-sm font-semibold rounded-xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10 hover:bg-[#005CE6] hover:shadow-volume-btn-hover' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
+            className={({ isActive }) => `group flex items-center ${isCollapsed ? 'justify-center px-0 py-3 mx-2' : 'justify-start px-4 py-3'} text-sm font-semibold rounded-xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10 hover:bg-[#005CE6] hover:shadow-volume-btn-hover' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
           >
             {({ isActive }) => (
               <div className="flex items-center gap-3 overflow-hidden whitespace-nowrap">
@@ -223,7 +234,7 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
 
           <NavLink
             to="/activity-logs"
-            className={({ isActive }) => `group flex items-center ${isCollapsed ? 'justify-center px-0 py-3.5 mx-2' : 'justify-start px-5 py-3.5'} text-sm font-semibold rounded-xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10 hover:bg-[#005CE6] hover:shadow-volume-btn-hover' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
+            className={({ isActive }) => `group flex items-center ${isCollapsed ? 'justify-center px-0 py-3 mx-2' : 'justify-start px-4 py-3'} text-sm font-semibold rounded-xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10 hover:bg-[#005CE6] hover:shadow-volume-btn-hover' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
           >
             {({ isActive }) => (
               <div className="flex items-center gap-3 overflow-hidden whitespace-nowrap">
@@ -234,8 +245,20 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
           </NavLink>
 
           <NavLink
+            to="/schedule-history"
+            className={({ isActive }) => `group flex items-center ${isCollapsed ? 'justify-center px-0 py-3 mx-2' : 'justify-start px-4 py-3'} text-sm font-semibold rounded-xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10 hover:bg-[#005CE6] hover:shadow-volume-btn-hover' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
+          >
+            {({ isActive }) => (
+              <div className="flex items-center gap-3 overflow-hidden whitespace-nowrap">
+                <CalendarCheck size={20} weight={isActive ? "bold" : "regular"} className="shrink-0" />
+                {!isCollapsed && <span>Lịch sử Lịch trình</span>}
+              </div>
+            )}
+          </NavLink>
+
+          <NavLink
             to="/sensor-history"
-            className={({ isActive }) => `group flex items-center ${isCollapsed ? 'justify-center px-0 py-3.5 mx-2' : 'justify-start px-5 py-3.5'} text-sm font-semibold rounded-xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10 hover:bg-[#005CE6] hover:shadow-volume-btn-hover' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
+            className={({ isActive }) => `group flex items-center ${isCollapsed ? 'justify-center px-0 py-3 mx-2' : 'justify-start px-4 py-3'} text-sm font-semibold rounded-xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10 hover:bg-[#005CE6] hover:shadow-volume-btn-hover' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
           >
             {({ isActive }) => (
               <div className="flex items-center gap-3 overflow-hidden whitespace-nowrap">
@@ -247,7 +270,7 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
 
           <NavLink
             to="/scale-realtime"
-            className={({ isActive }) => `group flex items-center ${isCollapsed ? 'justify-center px-0 py-3.5 mx-2' : 'justify-start px-5 py-3.5'} text-sm font-semibold rounded-xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10 hover:bg-[#005CE6] hover:shadow-volume-btn-hover' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
+            className={({ isActive }) => `group flex items-center ${isCollapsed ? 'justify-center px-0 py-3 mx-2' : 'justify-start px-4 py-3'} text-sm font-semibold rounded-xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10 hover:bg-[#005CE6] hover:shadow-volume-btn-hover' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
           >
             {({ isActive }) => (
               <div className="flex items-center gap-3 overflow-hidden whitespace-nowrap">
@@ -259,7 +282,7 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
 
           <NavLink
             to="/analytics"
-            className={({ isActive }) => `group flex items-center ${isCollapsed ? 'justify-center px-0 py-3.5 mx-2' : 'justify-start px-5 py-3.5'} text-sm font-semibold rounded-xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10 hover:bg-[#005CE6] hover:shadow-volume-btn-hover' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
+            className={({ isActive }) => `group flex items-center ${isCollapsed ? 'justify-center px-0 py-3 mx-2' : 'justify-start px-4 py-3'} text-sm font-semibold rounded-xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10 hover:bg-[#005CE6] hover:shadow-volume-btn-hover' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
           >
             {({ isActive }) => (
               <div className="flex items-center gap-3 overflow-hidden whitespace-nowrap">
@@ -294,7 +317,7 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col overflow-y-auto overflow-x-hidden relative z-10 p-4 md:p-0 gap-4 md:gap-0">
+      <main className="flex-1 flex flex-col overflow-y-auto overflow-x-hidden relative z-10 p-4 md:p-0 gap-4 md:gap-0 no-scrollbar">
         <Outlet />
       </main>
 

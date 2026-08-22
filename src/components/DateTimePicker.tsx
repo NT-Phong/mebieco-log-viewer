@@ -45,12 +45,12 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
           closeOnSelect: false, // Don't auto-close when picking a day, allow time picking
         }}
         placeholder={placeholder}
-        className="bg-transparent text-[13px] font-bold text-text-main focus:outline-none w-full placeholder:text-text-muted/40 placeholder:font-medium cursor-pointer relative z-10"
+        className="bg-transparent text-[13px] font-semibold text-text-main focus:outline-none w-full placeholder:text-slate-400 placeholder:font-medium cursor-pointer relative z-10"
       />
       <CalendarBlank 
         size={16} 
         weight="bold" 
-        className="text-text-muted/50 absolute right-0 pointer-events-none group-focus-within:text-brand-blue transition-colors z-0" 
+        className="text-slate-400 absolute right-0 pointer-events-none group-focus-within:text-brand-blue transition-colors z-0" 
       />
     </div>
   );

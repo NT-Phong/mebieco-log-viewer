@@ -53,16 +53,16 @@ export default function Dropdown({
           ${isOpen ? 'ring-1 ring-brand-blue/30 bg-white shadow-sm' : 'hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:-translate-y-0.5'}
         `}
       >
-        {label && <span className="text-sm font-semibold text-text-muted mr-2">{label}</span>}
-        <span className={`text-sm font-bold truncate flex-1 text-left ${!selectedOption ? 'text-text-muted' : 'text-text-main'}`}>
+        {label && <span className="text-xs font-bold text-slate-500 mr-2 shrink-0">{label}</span>}
+        <span className={`text-xs font-semibold truncate flex-1 text-left ${!selectedOption ? 'text-slate-500' : 'text-text-main'}`}>
           {selectedOption ? selectedOption.label : placeholder}
         </span>
-        <CaretDown size={12} weight="bold" className={`text-text-muted transition-transform duration-300 ml-3 ${isOpen ? 'rotate-180 text-brand-blue' : 'group-hover:text-text-main'}`} />
+        <CaretDown size={12} weight="bold" className={`text-slate-400 transition-transform duration-300 ml-2 shrink-0 ${isOpen ? 'rotate-180 text-brand-blue' : 'group-hover:text-text-main'}`} />
       </button>
 
       {/* Dropdown Menu */}
       <div 
-        className={`absolute z-50 mt-2 min-w-[200px] w-max bg-white rounded-xl shadow-volume-panel ring-1 ring-black/[0.08] p-1.5 transition-all duration-200 origin-top
+        className={`absolute z-[100] mt-1.5 min-w-[200px] w-max bg-white rounded-xl shadow-volume-panel ring-1 ring-black/[0.08] p-1.5 transition-all duration-200 origin-top
           ${dropdownAlign === 'right' ? 'right-0' : 'left-0'}
           ${isOpen ? 'opacity-100 scale-100 translate-y-0 visible' : 'opacity-0 scale-95 -translate-y-2 invisible pointer-events-none'}
         `}

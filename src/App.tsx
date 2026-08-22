@@ -6,6 +6,7 @@ import ActivityLogs from "./pages/ActivityLogs";
 import Analytics from "./pages/Analytics";
 import SensorHistory from "./pages/SensorHistory";
 import ScaleRealtime from "./pages/ScaleRealtime";
+import ScheduleHistory from "./pages/ScheduleHistory";
 import Login from "./pages/Login";
 
 function App() {
@@ -40,6 +41,7 @@ function App() {
           
           <Route path="logs" element={<Logs />} />
           <Route path="activity-logs" element={<ActivityLogs />} />
+          <Route path="schedule-history" element={<ScheduleHistory />} />
           <Route path="sensor-history" element={<SensorHistory />} />
           <Route path="scale-realtime" element={<ScaleRealtime />} />
           <Route path="analytics" element={<Analytics />} />

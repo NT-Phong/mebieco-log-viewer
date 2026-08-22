@@ -109,5 +109,17 @@
     background: var(--color-brand-blue) !important;
     border-color: var(--color-brand-blue) !important;
   }
+
+  /* Custom Clean Scrollbar & No-Scrollbar Utility */
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  /* Log Flash Keyframe Classes */
+  .animate-log-flash {
+    animation: log-flash 10s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  .animate-log-flash-error {
+    animation: log-flash-error 10s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
 }
 

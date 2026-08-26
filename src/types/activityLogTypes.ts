@@ -13,6 +13,29 @@ export const ActionResult = {
 
 export type ActionResult = typeof ActionResult[keyof typeof ActionResult];
 
+export interface IoTInteraction {
+  sequence: number;
+  phase: string;
+  code: number;
+  attempt: number;
+  methodName?: string;
+  requestBody?: string | null;
+  responseBody?: string | null;
+  httpStatus?: number | null;
+  deviceStatus?: number | null;
+  outcome: string;
+  sentAtUtc?: string;
+  completedAtUtc?: string;
+  requestTruncated?: boolean;
+  responseTruncated?: boolean;
+}
+
+export interface IoTInteractionTrace {
+  version: number;
+  traceTruncated: boolean;
+  interactions: IoTInteraction[];
+}
+
 export interface DeviceActivityLog {
   id: string;
   no: number;
@@ -36,6 +59,9 @@ export interface DeviceActivityLog {
   result: ActionResult;
   errorMessage?: string;
 
+  ioTTraceId?: string | null;
+  ioTInteractionTrace?: IoTInteractionTrace | null;
+
   createdAt: string;
   createdBy?: string;
   actorName?: string | null;
@@ -52,6 +78,9 @@ export interface GetActivityLogsParams {
   searchText?: string;
   startTime?: string;
   endTime?: string;
+
+  ioTTraceId?: string;
+  includeIoTRaw?: boolean;
 
   page?: number;
   pageSize?: number;

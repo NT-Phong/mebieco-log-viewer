@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect, useMemo } from "react";
 import { useSessionStorage } from "../hooks/useSessionStorage";
 import { Funnel, ArrowsClockwise, X, CaretDown, CaretLeft, CaretRight } from "@phosphor-icons/react";
 import gsap from "gsap";
@@ -10,6 +10,8 @@ import Dropdown from "../components/ui/Dropdown";
 import { getMyZones } from "../api/zoneApi";
 import { telemetryApi } from "../api/telemetryApi";
 import { DateTimePicker } from "../components/DateTimePicker";
+import { IoTTraceDrawer } from "../components/ui/IoTTraceDrawer";
+import type { DeviceActivityLog } from "../types/activityLogTypes";
 
 gsap.registerPlugin(useGSAP);
 
@@ -31,6 +33,23 @@ export default function ActivityLogs() {
   const [isFilterFullyExpanded, setIsFilterFullyExpanded] = useState(false);
   const [zones, setZones] = useState<{ value: string, label: string }[]>([]);
   const [hubs, setHubs] = useState<{ value: string, label: string }[]>([]);
+
+  const zoneNameMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    zones.forEach(z => {
+      if (z.value) map[z.value] = z.label;
+    });
+    return map;
+  }, [zones]);
+
+  // IoT Trace Drawer State
+  const [selectedTraceLog, setSelectedTraceLog] = useState<DeviceActivityLog | null>(null);
+  const [isTraceDrawerOpen, setIsTraceDrawerOpen] = useState(false);
+
+  const handleOpenTrace = (log: DeviceActivityLog) => {
+    setSelectedTraceLog(log);
+    setIsTraceDrawerOpen(true);
+  };
 
   const initialPage = Number(searchParams.get("page")) || 1;
   const { data, pagination, isLoading, handlePageChange, setFilters } = useActivityLogs(initialPage);
@@ -64,6 +83,10 @@ export default function ActivityLogs() {
           setTimeout(() => searchInput.focus(), 100);
         }
       } else if (e.key === 'Escape') {
+        if (isTraceDrawerOpen) {
+          setIsTraceDrawerOpen(false);
+          return;
+        }
         const active = document.activeElement as HTMLElement;
         if (active?.tagName === 'INPUT' || active?.tagName === 'TEXTAREA') {
           active.blur();
@@ -75,7 +98,7 @@ export default function ActivityLogs() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [isTraceDrawerOpen]);
 
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -90,7 +113,17 @@ export default function ActivityLogs() {
     const fetchZones = async () => {
       try {
         const myZones = await getMyZones();
-        setZones(myZones.map(z => ({ value: z.id, label: z.name })));
+        const mapped = myZones.map(z => ({ value: z.id, label: z.name }));
+        setZones(mapped);
+
+        // Reset zoneFilter nếu zone ID lưu trong URL/session không tồn tại trên server hiện tại
+        if (zoneFilter && mapped.length > 0) {
+          const isValid = mapped.some(z => z.value === zoneFilter);
+          if (!isValid) {
+            setZoneFilter("");
+            setHubFilter("");
+          }
+        }
       } catch (error) {
         console.error("Failed to fetch zones", error);
       }
@@ -100,11 +133,11 @@ export default function ActivityLogs() {
 
   // Fetch Hubs & Handle Dependent Dropdown Reset
   useEffect(() => {
+    let isMounted = true;
     const fetchHubs = async () => {
-      if (debouncedKeyword.trim().length === 1) return;
       try {
-        const h = await telemetryApi.getDeviceHubs(zoneFilter, debouncedKeyword);
-        if (Array.isArray(h)) {
+        const h = await telemetryApi.getDeviceHubs(zoneFilter || undefined, undefined);
+        if (Array.isArray(h) && isMounted) {
           const mappedHubs = h.map((item: any) => ({
             value: item.id,
             label: item.deviceId ? `${item.name} - ${item.deviceId.trim()}` : item.name
@@ -127,7 +160,10 @@ export default function ActivityLogs() {
       }
     };
     fetchHubs();
-  }, [zoneFilter, debouncedKeyword]);
+    return () => {
+      isMounted = false;
+    };
+  }, [zoneFilter]);
 
   useEffect(() => {
     setFilters({
@@ -217,7 +253,7 @@ export default function ActivityLogs() {
             {activeFilterCount > 0 && (
               <button
                 onClick={clearAllFilters}
-                className="hidden md:flex items-center gap-1.5 px-3 py-2 h-9 md:h-10 text-xs font-bold text-rose-500 hover:text-white hover:bg-rose-500 rounded-xl transition-all duration-300 border border-rose-500/20 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:scale-95"
+                className="hidden md:flex items-center gap-1.5 px-3 py-2 h-9 md:h-10 text-xs font-bold text-rose-500 hover:text-white hover:bg-rose-500 rounded-xl transition-all duration-300 border border-rose-500/20 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:scale-95 cursor-pointer"
                 title="Xóa tất cả bộ lọc (Esc)"
               >
                 <X size={14} weight="bold" /> Xóa lọc
@@ -227,7 +263,7 @@ export default function ActivityLogs() {
               onClick={() => {
                 handlePageChange(1);
               }} 
-              className="flex items-center justify-center w-9 h-9 md:w-10 md:h-10 bg-surface-base text-text-muted rounded-xl border border-black/[0.04] hover:text-brand-blue hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 active:scale-95 transition-all group"
+              className="flex items-center justify-center w-9 h-9 md:w-10 md:h-10 bg-surface-base text-text-muted rounded-xl border border-black/[0.04] hover:text-brand-blue hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 active:scale-95 transition-all group cursor-pointer"
               title="Làm mới"
             >
               <ArrowsClockwise size={16} weight="bold" className="group-hover:rotate-180 transition-transform duration-500" />
@@ -275,7 +311,7 @@ export default function ActivityLogs() {
                       setStartDateFilter('');
                       setEndDateFilter('');
                     }}
-                    className="ml-2 shrink-0 text-brand-orange hover:text-brand-orange/80 transition-colors flex items-center gap-1 bg-brand-orange/10 px-2 py-1 rounded-lg text-xs font-bold"
+                    className="ml-2 shrink-0 text-brand-orange hover:text-brand-orange/80 transition-colors flex items-center gap-1 bg-brand-orange/10 px-2 py-1 rounded-lg text-xs font-bold cursor-pointer"
                     title="Xóa bộ lọc thời gian"
                   >
                     <X size={12} weight="bold" /> Reset
@@ -300,7 +336,7 @@ export default function ActivityLogs() {
                           prev.includes(actor.id) ? prev.filter(a => a !== actor.id) : [...prev, actor.id]
                         );
                       }}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                         actorTypes.includes(actor.id) 
                         ? 'bg-brand-blue text-white shadow-sm ring-1 ring-brand-blue' 
                         : 'bg-white text-text-muted hover:bg-black/5 ring-1 ring-black/5'
@@ -317,7 +353,7 @@ export default function ActivityLogs() {
                 <div className="flex bg-black/[0.03] p-1 rounded-xl ring-1 ring-black/5">
                   <button
                     onClick={() => setResultsFilter([])}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                       resultsFilter.length === 0
                       ? 'bg-white text-text-main shadow-[0_2px_8px_rgba(0,0,0,0.08)] ring-1 ring-black/5'
                       : 'text-text-muted hover:text-text-main hover:bg-black/5'
@@ -327,7 +363,7 @@ export default function ActivityLogs() {
                   </button>
                   <button
                     onClick={() => setResultsFilter([1])}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
                       resultsFilter.length === 1 && resultsFilter.includes(1)
                       ? 'bg-emerald-500 text-white shadow-[0_2px_8px_rgba(16,185,129,0.3)] ring-1 ring-emerald-600'
                       : 'text-text-muted hover:text-emerald-600 hover:bg-emerald-50'
@@ -337,7 +373,7 @@ export default function ActivityLogs() {
                   </button>
                   <button
                     onClick={() => setResultsFilter([2])}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
                       resultsFilter.length === 1 && resultsFilter.includes(2)
                       ? 'bg-rose-500 text-white shadow-[0_2px_8px_rgba(244,63,94,0.3)] ring-1 ring-rose-600'
                       : 'text-text-muted hover:text-rose-600 hover:bg-rose-50'
@@ -355,7 +391,7 @@ export default function ActivityLogs() {
         <div className="absolute -bottom-3.5 left-1/2 -translate-x-1/2 z-30">
           <button
             onClick={() => setIsFilterExpanded(!isFilterExpanded)}
-            className="group flex items-center justify-center gap-1.5 px-4 h-7 bg-white rounded-full shadow-[0_4px_12px_rgba(0,0,0,0.06)] ring-1 ring-black/5 text-[9px] font-bold text-text-muted hover:text-text-main hover:ring-black/10 transition-all uppercase tracking-widest hover:-translate-y-0.5 active:translate-y-0 ease-[cubic-bezier(0.32,0.72,0,1)]"
+            className="group flex items-center justify-center gap-1.5 px-4 h-7 bg-white rounded-full shadow-[0_4px_12px_rgba(0,0,0,0.06)] ring-1 ring-black/5 text-[9px] font-bold text-text-muted hover:text-text-main hover:ring-black/10 transition-all uppercase tracking-widest hover:-translate-y-0.5 active:translate-y-0 ease-[cubic-bezier(0.32,0.72,0,1)] cursor-pointer"
           >
             {isFilterExpanded ? 'Thu gọn' : 'Xem thêm'}
             <CaretDown size={12} weight="bold" className={`transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${isFilterExpanded ? 'rotate-180' : ''}`} />
@@ -367,7 +403,7 @@ export default function ActivityLogs() {
       <div className="reveal-log bg-surface-panel rounded-t-[1.5rem] rounded-b-none shadow-volume-panel ring-1 ring-black/[0.04] pt-4 px-3 sm:pt-5 sm:px-5 flex flex-col flex-1 overflow-hidden relative">
         <div className="px-2 py-1 flex items-center justify-between mb-4 shrink-0">
           <div className="flex items-center gap-4">
-            <h2 className="font-bold text-base text-text-main">Device Actions</h2>
+            <h2 className="font-bold text-base text-text-main">Nhật ký Thao tác Thiết bị</h2>
             {pagination.total > 0 && (
               <span className="text-xs font-medium text-text-muted bg-surface-input px-2 py-1 rounded-md">
                 Tổng cộng: <strong className="text-brand-blue">{pagination.total}</strong>
@@ -379,7 +415,7 @@ export default function ActivityLogs() {
             <button
               disabled={pagination.page <= 1 || isLoading}
               onClick={() => handlePageChange(pagination.page - 1)}
-              className="flex items-center justify-center w-8 h-8 rounded-lg bg-surface-input hover:bg-white hover:shadow-sm disabled:opacity-50 text-text-main ring-1 ring-black/5"
+              className="flex items-center justify-center w-8 h-8 rounded-lg bg-surface-input hover:bg-white hover:shadow-sm disabled:opacity-50 text-text-main ring-1 ring-black/5 cursor-pointer disabled:cursor-not-allowed"
             >
               <CaretLeft size={16} weight="bold" />
             </button>
@@ -389,7 +425,7 @@ export default function ActivityLogs() {
             <button
               disabled={!pagination.hasNextPage || isLoading}
               onClick={() => handlePageChange(pagination.page + 1)}
-              className="flex items-center justify-center w-8 h-8 rounded-lg bg-surface-input hover:bg-white hover:shadow-sm disabled:opacity-50 text-text-main ring-1 ring-black/5"
+              className="flex items-center justify-center w-8 h-8 rounded-lg bg-surface-input hover:bg-white hover:shadow-sm disabled:opacity-50 text-text-main ring-1 ring-black/5 cursor-pointer disabled:cursor-not-allowed"
             >
               <CaretRight size={16} weight="bold" />
             </button>
@@ -416,13 +452,29 @@ export default function ActivityLogs() {
             </div>
           ) : data.length === 0 ? (
             <div className="flex flex-col justify-center items-center h-full text-text-muted font-medium text-sm">
-              <span>Không có nhật ký điều khiển nào phù hợp.</span>
+              <span>Không có nhật ký thao tác nào phù hợp.</span>
             </div>
           ) : (
-            data.map(log => <ActivityLogItem key={log.id} log={log} />)
+            data.map(log => (
+              <ActivityLogItem 
+                key={log.id} 
+                log={log} 
+                zoneName={zoneNameMap[log.zoneId]}
+                onViewTrace={handleOpenTrace} 
+              />
+            ))
           )}
         </div>
       </div>
+
+      {/* IoT Trace Drawer */}
+      <IoTTraceDrawer
+        log={selectedTraceLog}
+        zoneName={selectedTraceLog ? zoneNameMap[selectedTraceLog.zoneId] : undefined}
+        isOpen={isTraceDrawerOpen}
+        onClose={() => setIsTraceDrawerOpen(false)}
+      />
+
     </div>
   );
 }

@@ -1,12 +1,14 @@
-import { User, Gear, Cpu, CheckCircle, WarningCircle } from "@phosphor-icons/react";
+import { User, Gear, Cpu, CheckCircle, WarningCircle, Broadcast } from "@phosphor-icons/react";
 import { ActionResult } from "../../types/activityLogTypes";
 import type { DeviceActivityLog } from "../../types/activityLogTypes";
 
 interface ActivityLogItemProps {
   log: DeviceActivityLog;
+  zoneName?: string;
+  onViewTrace?: (log: DeviceActivityLog) => void;
 }
 
-export default function ActivityLogItem({ log }: ActivityLogItemProps) {
+export default function ActivityLogItem({ log, zoneName, onViewTrace }: ActivityLogItemProps) {
   const date = new Date(log.createdAt);
   const pad = (n: number) => n.toString().padStart(2, '0');
   const timeStr = `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
@@ -28,12 +30,15 @@ export default function ActivityLogItem({ log }: ActivityLogItemProps) {
   const actor = getActorInfo(log.actorType);
   const isSuccess = log.result === ActionResult.Success || String(log.result).toLowerCase() === 'success';
 
+  const isUuid = (str?: string) => Boolean(str && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str.trim()));
+  const effectiveZone = zoneName || (log as any).zoneName || (!isUuid(log.zoneId) ? log.zoneId : undefined);
+
   const breadcrumb = [
-    log.zoneId,
+    effectiveZone,
     log.pondName,
     log.deviceHubName,
     log.deviceName
-  ].filter(Boolean).join(" › ");
+  ].filter(p => Boolean(p) && !isUuid(p)).join(" › ");
 
   return (
     <div className="flex flex-col md:flex-row md:items-start gap-4 mb-4 p-4 bg-white rounded-2xl shadow-volume-panel ring-1 ring-black/[0.04] transition-all duration-300 ease-spring hover:shadow-[0_8px_30px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 group">
@@ -63,29 +68,53 @@ export default function ActivityLogItem({ log }: ActivityLogItemProps) {
       </div>
 
       {/* CỘT PHẢI: NỘI DUNG CHÍNH */}
-      <div className="flex-1 min-w-0 md:mt-0.5">
-        <div className="mb-1.5">
-          <span className="text-[11px] font-semibold text-text-muted/80 tracking-wider truncate block w-full" title={breadcrumb}>
-            {breadcrumb}
-          </span>
+      <div className="flex-1 min-w-0 md:mt-0.5 flex flex-col justify-between">
+        <div>
+          <div className="mb-1.5">
+            <span className="text-[11px] font-semibold text-text-muted/80 tracking-wider truncate block w-full" title={breadcrumb}>
+              {breadcrumb}
+            </span>
+          </div>
+
+          <h4 className="text-sm font-bold text-text-main mb-1" title={log.action}>
+            {log.action}
+          </h4>
+
+          {log.actionDetail && (
+            <p className="text-[12.5px] text-slate-600 leading-relaxed break-words" title={log.actionDetail}>
+              {log.actionDetail}
+            </p>
+          )}
+
+          {!isSuccess && log.errorMessage && (
+            <div className="mt-3 p-2.5 bg-rose-50/60 rounded-xl ring-1 ring-rose-100 flex items-start gap-2 shadow-[inset_0_2px_4px_rgba(255,255,255,0.5)]">
+              <WarningCircle size={14} weight="fill" className="text-rose-500 shrink-0 mt-0.5" />
+              <p className="text-[11.5px] font-medium text-rose-600 leading-snug break-words">
+                {log.errorMessage}
+              </p>
+            </div>
+          )}
         </div>
 
-        <h4 className="text-sm font-bold text-text-main mb-1" title={log.action}>
-          {log.action}
-        </h4>
-
-        {log.actionDetail && (
-          <p className="text-[12.5px] text-slate-600 leading-relaxed break-words" title={log.actionDetail}>
-            {log.actionDetail}
-          </p>
-        )}
-
-        {!isSuccess && log.errorMessage && (
-          <div className="mt-3 p-2.5 bg-rose-50/60 rounded-xl ring-1 ring-rose-100 flex items-start gap-2 shadow-[inset_0_2px_4px_rgba(255,255,255,0.5)]">
-            <WarningCircle size={14} weight="fill" className="text-rose-500 shrink-0 mt-0.5" />
-            <p className="text-[11.5px] font-medium text-rose-600 leading-snug break-words">
-              {log.errorMessage}
-            </p>
+        {log.ioTTraceId && onViewTrace && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-black/[0.04]">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="font-mono bg-surface-base px-2 py-0.5 rounded text-[10.5px] text-text-muted ring-1 ring-black/5 select-all break-all" title={`IoT Trace ID: ${log.ioTTraceId}`}>
+                Trace: {log.ioTTraceId}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onViewTrace(log);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand-blue/5 text-brand-blue hover:bg-brand-blue hover:text-white ring-1 ring-brand-blue/20 text-xs font-bold transition-all duration-300 shadow-2xs hover:shadow-volume-btn-hover active:scale-95 cursor-pointer group/btn ml-auto shrink-0"
+              title="Xem chi tiết Trace IoT đã redact"
+            >
+              <Broadcast size={14} weight="bold" className="group-hover/btn:animate-pulse" />
+              <span>Trace IoT</span>
+            </button>
           </div>
         )}
       </div>

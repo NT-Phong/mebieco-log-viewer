@@ -16,16 +16,29 @@ export interface TelemetryParams {
 
 export const telemetryApi = {
     getDeviceHubs: async (zoneId?: string, searchText?: string) => {
-        const params = {
+        if (!zoneId || zoneId.trim() === "") {
+            return [];
+        }
+
+        const params: Record<string, any> = {
             page: 1,
             pageSize: 20,
             isInstalled: true,
-            ...(zoneId && zoneId !== "" && { zoneId }),
-            ...(searchText && searchText.trim() !== "" && { searchText: searchText.trim() })
+            zoneId: zoneId.trim()
         };
-        const data = await axiosClient.get('/api/v1/devicehub', { params }) as any;
-        if (data && data.items) return data.items as any[];
-        return data as any[]; 
+        if (searchText && searchText.trim() !== "") {
+            params.searchText = searchText.trim();
+        }
+
+        try {
+            const data = await axiosClient.get('/api/v1/devicehub', { params }) as any;
+            if (data && Array.isArray(data.items)) return data.items as any[];
+            if (Array.isArray(data)) return data as any[];
+            return [];
+        } catch (error) {
+            console.warn("Failed to fetch hubs for zone:", zoneId, error);
+            return [];
+        }
     },
     getHistory: async (params: TelemetryParams) => {
         const data = await axiosClient.get('/api/v1/device-hubs/telemetry-history', { 

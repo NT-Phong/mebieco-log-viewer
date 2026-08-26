@@ -256,8 +256,12 @@ export default function Logs() {
           label: z.name
         }));
         setZones(mappedZones);
-        if (mappedZones.length > 0 && !zoneFilter && !hubFilter) {
-          setZoneFilter(mappedZones[0].value);
+        if (mappedZones.length > 0) {
+          const isCurrentValid = zoneFilter && mappedZones.some(z => z.value === zoneFilter);
+          if (!isCurrentValid) {
+            setZoneFilter(mappedZones[0].value);
+            setHubFilter("");
+          }
         }
       } catch (error) {
         console.error("Failed to fetch zones", error);

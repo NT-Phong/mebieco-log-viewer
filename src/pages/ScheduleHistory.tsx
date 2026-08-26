@@ -219,15 +219,22 @@ export default function ScheduleHistory() {
 
       setIsFetchingHubs(true);
       try {
+        const isUuid = (str?: string) => Boolean(str && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str.trim()));
         const h = await telemetryApi.getDeviceHubs(zoneFilter, undefined);
         if (Array.isArray(h) && isMounted) {
-          const mapped: DeviceOption[] = h.map((item: any) => ({
-            value: item.id,
-            label: item.name,
-            serial: item.deviceId ? item.deviceId.trim() : undefined,
-            zoneName: item.zoneName || undefined,
-            isOnline: item.isOnline
-          }));
+          const mapped: DeviceOption[] = h.map((item: any) => {
+            const rawPond = item.pondName || item.PondName || item.pond?.name || item.pondTitle;
+            const pondDisplay = rawPond && !isUuid(rawPond) ? rawPond : undefined;
+
+            return {
+              value: item.id,
+              label: item.name,
+              serial: item.deviceId ? item.deviceId.trim() : undefined,
+              zoneName: item.zoneName || undefined,
+              pondName: pondDisplay,
+              isOnline: item.isOnline
+            };
+          });
           setHubs(mapped);
 
           // If current hubFilter is no longer valid in new zone, reset it
@@ -270,6 +277,7 @@ export default function ScheduleHistory() {
         });
 
         if (isMounted) {
+          const isUuid = (str?: string) => Boolean(str && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str.trim()));
           const currentHub = hubs.find(h => h.value === hubFilter);
           const targetHubId = hubFilter.toLowerCase().trim();
           const targetHubName = (currentHub?.label || '').toLowerCase().trim();
@@ -291,12 +299,18 @@ export default function ScheduleHistory() {
           }
 
           if (hubDevices.length > 0) {
-            const mapped: DeviceOption[] = hubDevices.map((d: any) => ({
-              value: d.id,
-              label: d.name || d.deviceName || d.deviceId || 'Thiết bị',
-              serial: d.deviceCode || d.deviceId || undefined,
-              isOnline: d.isOnline
-            }));
+            const mapped: DeviceOption[] = hubDevices.map((d: any) => {
+              const rawPond = d.pondName || d.PondName || d.pond?.name || currentHub?.pondName;
+              const pondDisplay = rawPond && !isUuid(rawPond) ? rawPond : undefined;
+
+              return {
+                value: d.id,
+                label: d.name || d.deviceName || d.deviceId || 'Thiết bị',
+                serial: d.deviceCode || d.deviceId || undefined,
+                pondName: pondDisplay,
+                isOnline: d.isOnline
+              };
+            });
             setDevices(mapped);
 
             // If current deviceId is not in mapped list, auto-select the first device of this hub
@@ -312,7 +326,8 @@ export default function ScheduleHistory() {
             const fallbackOption: DeviceOption = {
               value: hubFilter,
               label: currentHub?.label || 'Tủ điều khiển chính',
-              serial: currentHub?.serial
+              serial: currentHub?.serial,
+              pondName: currentHub?.pondName
             };
             setDevices([fallbackOption]);
             setDeviceId(hubFilter);

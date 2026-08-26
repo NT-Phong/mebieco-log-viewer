@@ -6,6 +6,7 @@ export interface DeviceOption {
   label: string; // Name (e.g. Máy Quạt Nước 1)
   serial?: string; // Serial / Code (e.g. DEV-01)
   zoneName?: string; // Zone or Hub name if any
+  pondName?: string; // Pond / Ao name (e.g. Ao N08)
   isOnline?: boolean;
 }
 
@@ -74,8 +75,9 @@ export default function DeviceCombobox({
       const matchLabel = opt.label.toLowerCase().includes(q);
       const matchSerial = (opt.serial || '').toLowerCase().includes(q);
       const matchZone = (opt.zoneName || '').toLowerCase().includes(q);
+      const matchPond = (opt.pondName || '').toLowerCase().includes(q);
       const matchValue = opt.value.toLowerCase().includes(q);
-      return matchLabel || matchSerial || matchZone || matchValue;
+      return matchLabel || matchSerial || matchZone || matchPond || matchValue;
     });
   }, [options, searchQuery]);
 
@@ -99,22 +101,27 @@ export default function DeviceCombobox({
           </span>
         )}
 
-        <div className="flex items-center gap-1.5 min-w-0 flex-1 text-left">
+        <div className="flex items-center gap-1.5 min-w-0 flex-1 text-left flex-wrap sm:flex-nowrap">
           {isLoading ? (
             <span className="text-xs text-text-muted italic animate-pulse">Đang tải...</span>
           ) : selectedOption ? (
             <>
-              <span className="text-xs font-semibold text-text-main truncate">
+              <span className="text-xs font-medium text-text-main truncate">
                 {selectedOption.label}
               </span>
+              {selectedOption.pondName && (
+                <span className="text-[10px] font-sans font-medium px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/60 shrink-0">
+                  {selectedOption.pondName}
+                </span>
+              )}
               {selectedOption.serial && (
-                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 bg-brand-blue/10 text-brand-blue rounded ring-1 ring-brand-blue/20 shrink-0">
+                <span className="text-[10px] font-mono font-medium px-1.5 py-0.5 bg-brand-blue/10 text-brand-blue rounded ring-1 ring-brand-blue/20 shrink-0">
                   {selectedOption.serial}
                 </span>
               )}
             </>
           ) : (
-            <span className="text-xs font-semibold text-slate-400 truncate">{placeholder}</span>
+            <span className="text-xs font-medium text-slate-400 truncate">{placeholder}</span>
           )}
         </div>
 
@@ -148,7 +155,7 @@ export default function DeviceCombobox({
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             placeholder={searchPlaceholder}
-            className="w-full h-8 pl-8 pr-7 rounded-lg bg-surface-input shadow-input-inner ring-1 ring-black/5 text-xs font-semibold text-text-main placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-blue/30 focus:bg-white transition-all"
+            className="w-full h-8 pl-8 pr-7 rounded-lg bg-surface-input shadow-input-inner ring-1 ring-black/5 text-xs font-medium text-text-main placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-blue/30 focus:bg-white transition-all"
           />
           {searchQuery && (
             <button
@@ -176,17 +183,22 @@ export default function DeviceCombobox({
                   }}
                   className={`group flex items-center justify-between w-full text-left px-3 py-2 text-xs rounded-xl transition-all duration-200 cursor-pointer ${
                     isSelected
-                      ? 'bg-brand-blue/10 text-brand-blue font-bold ring-1 ring-brand-blue/20'
-                      : 'text-text-main font-medium hover:bg-black/5 hover:pl-3.5 hover:pr-2.5'
+                      ? 'bg-brand-blue/10 text-brand-blue font-medium ring-1 ring-brand-blue/20'
+                      : 'text-text-main font-normal hover:bg-black/5 hover:pl-3.5 hover:pr-2.5'
                   }`}
                 >
-                  <div className="flex items-center gap-2 min-w-0 pr-2">
-                    <span className={`text-xs truncate ${isSelected ? 'font-bold text-brand-blue' : 'font-medium text-text-main'}`}>
+                  <div className="flex items-center gap-1.5 min-w-0 pr-2 flex-wrap">
+                    <span className={`text-xs truncate ${isSelected ? 'font-semibold text-brand-blue' : 'font-medium text-text-main'}`}>
                       {opt.label}
                     </span>
+                    {opt.pondName && (
+                      <span className="text-[10px] font-sans font-medium px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/60 shrink-0">
+                        {opt.pondName}
+                      </span>
+                    )}
                     {opt.serial && (
                       <span
-                        className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded shrink-0 ${
+                        className={`text-[10px] font-mono font-medium px-1.5 py-0.5 rounded shrink-0 ${
                           isSelected
                             ? 'bg-brand-blue/20 text-brand-blue ring-1 ring-brand-blue/30'
                             : 'bg-black/[0.04] text-slate-600 ring-1 ring-black/[0.04]'

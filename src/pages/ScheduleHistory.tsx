@@ -19,7 +19,6 @@ import {
 } from '../lib/scheduleHelpers';
 import { ScheduleDetailDrawer } from '../components/ui/ScheduleDetailDrawer';
 import { ScheduleTimelineVisualizer } from '../components/ui/ScheduleTimelineVisualizer';
-import { ZoneSelectionModal } from '../components/ui/ZoneSelectionModal';
 import Dropdown from '../components/ui/Dropdown';
 import DeviceCombobox, { type DeviceOption } from '../components/ui/DeviceCombobox';
 import { DateTimePicker } from '../components/DateTimePicker';
@@ -111,7 +110,6 @@ export default function ScheduleHistory() {
   const [error, setError] = useState<string | null>(null);
   const [selectedItem, setSelectedItem] = useState<DeviceScheduleHistoryItem | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [isZoneModalOpen, setIsZoneModalOpen] = useState(false);
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
   const [isFilterFullyExpanded, setIsFilterFullyExpanded] = useState(false);
 
@@ -178,7 +176,6 @@ export default function ScheduleHistory() {
           active.blur();
         } else {
           setIsDrawerOpen(false);
-          setIsZoneModalOpen(false);
         }
       }
     };
@@ -186,7 +183,7 @@ export default function ScheduleHistory() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // 1. Fetch Zones on Mount: If no zone is selected in cache/URL, prompt Zone Selection Modal
+  // 1. Fetch Zones on Mount
   useEffect(() => {
     const fetchZones = async () => {
       try {
@@ -194,9 +191,11 @@ export default function ScheduleHistory() {
         const mapped = z.map(item => ({ value: item.id, label: item.name }));
         setZones(mapped);
 
-        // Prompt Zone Selection Modal immediately if no zone is cached/selected
-        if (!zoneFilter) {
-          setIsZoneModalOpen(true);
+        if (mapped.length > 0) {
+          const currentValid = mapped.some(item => item.value === zoneFilter);
+          if (!zoneFilter || !currentValid) {
+            setZoneFilter(mapped[0].value);
+          }
         }
       } catch (err) {
         console.error('Failed to load zones:', err);
@@ -579,34 +578,21 @@ export default function ScheduleHistory() {
               )}
             </span>
 
-            {/* 1. Khu Vực (Zone) with Modal Trigger Button */}
-            <div className="w-36 sm:w-44 shrink-0 flex items-center gap-1.5">
-              <div className="flex-1">
-                <Dropdown
-                  label="Zone:"
-                  options={[{ value: '', label: 'Tất cả' }, ...zones]}
-                  value={zoneFilter}
-                  onChange={(val) => {
-                    setZoneFilter(val);
-                    setHubFilter('');
-                    setDeviceId('');
-                    setDevices([]);
-                    setCurrentPage(1);
-                    if (!val) {
-                      setIsZoneModalOpen(true);
-                    }
-                  }}
-                  placeholder="Tất cả"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsZoneModalOpen(true)}
-                className="h-9 w-9 rounded-xl bg-surface-base hover:bg-white text-text-muted hover:text-brand-blue ring-1 ring-black/5 hover:ring-black/10 flex items-center justify-center transition-all duration-300 active:scale-95 shadow-xs shrink-0 cursor-pointer"
-                title="Mở bảng chọn Khu Vực"
-              >
-                <MapPin size={16} weight="bold" />
-              </button>
+            {/* 1. Khu Vực (Zone) */}
+            <div className="w-36 sm:w-44 shrink-0">
+              <Dropdown
+                label="Zone:"
+                options={[{ value: '', label: 'Tất cả' }, ...zones]}
+                value={zoneFilter}
+                onChange={(val) => {
+                  setZoneFilter(val);
+                  setHubFilter('');
+                  setDeviceId('');
+                  setDevices([]);
+                  setCurrentPage(1);
+                }}
+                placeholder="Tất cả"
+              />
             </div>
 
             {/* 2. Tủ / DeviceHub (Disabled if no Zone selected) */}
@@ -962,12 +948,12 @@ export default function ScheduleHistory() {
 
           {/* Quick Summary Badges */}
           <div className="flex items-center gap-2 text-xs font-mono shrink-0">
-            <span className="text-emerald-700 bg-emerald-50 ring-1 ring-emerald-200/60 px-2.5 py-1 rounded-xl font-semibold">
-              Đồng bộ: <strong>{kpiMetrics.syncedOrFinished}</strong> ({kpiMetrics.completionRate}%)
+            <span className="text-emerald-700 bg-emerald-50 ring-1 ring-emerald-200/60 px-2.5 py-1 rounded-xl font-medium">
+              Đồng bộ: <span className="font-semibold">{kpiMetrics.syncedOrFinished}</span> ({kpiMetrics.completionRate}%)
             </span>
             {kpiMetrics.missed > 0 && (
-              <span className="text-rose-700 bg-rose-50 ring-1 ring-rose-200/60 px-2.5 py-1 rounded-xl font-semibold">
-                Lỡ lịch: <strong>{kpiMetrics.missed}</strong>
+              <span className="text-rose-700 bg-rose-50 ring-1 ring-rose-200/60 px-2.5 py-1 rounded-xl font-medium">
+                Lỡ lịch: <span className="font-semibold">{kpiMetrics.missed}</span>
               </span>
             )}
           </div>
@@ -985,7 +971,7 @@ export default function ScheduleHistory() {
             <div className="overflow-x-auto no-scrollbar">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-black/[0.06] bg-surface-base/90 text-[11px] font-bold text-slate-500 uppercase tracking-widest font-sans">
+                  <tr className="border-b border-black/[0.06] bg-surface-base/90 text-[11px] font-semibold text-slate-500 uppercase tracking-wider font-sans">
                     <th className="py-4 px-5">Khung Giờ & Ngày</th>
                     <th className="py-4 px-5">Lệnh & Slot</th>
                     <th className="py-4 px-5">Loại Lịch & Tuần</th>
@@ -1016,17 +1002,10 @@ export default function ScheduleHistory() {
                           <div className="w-14 h-14 rounded-2xl bg-brand-blue/10 text-brand-blue ring-1 ring-brand-blue/20 shadow-sm flex items-center justify-center">
                             <MapPin size={30} weight="bold" />
                           </div>
-                          <p className="text-base font-bold text-text-main">Vui lòng chọn Khu Vực Vận Hành (Zone)</p>
+                          <p className="text-base font-semibold text-text-main">Vui lòng chọn Khu Vực Vận Hành (Zone)</p>
                           <p className="text-xs text-text-muted leading-relaxed">
-                            Chọn Khu Vực để hệ thống nạp danh sách Tủ điều khiển (DeviceHub) và Thiết Bị.
+                            Chọn Khu Vực trên thanh lọc để hệ thống nạp danh sách Tủ điều khiển (DeviceHub) và Thiết Bị.
                           </p>
-                          <button
-                            type="button"
-                            onClick={() => setIsZoneModalOpen(true)}
-                            className="mt-1 px-4 py-2 rounded-xl bg-brand-blue text-white text-xs font-bold shadow-volume-btn hover:shadow-volume-btn-hover transition-all active:scale-95 cursor-pointer"
-                          >
-                            Chọn Khu Vực Ngay
-                          </button>
                         </div>
                       </td>
                     </tr>
@@ -1038,7 +1017,7 @@ export default function ScheduleHistory() {
                           <div className="w-14 h-14 rounded-2xl bg-surface-panel ring-1 ring-black/[0.06] shadow-sm flex items-center justify-center text-text-muted">
                             <Cpu size={28} weight="bold" />
                           </div>
-                          <p className="text-base font-bold text-text-main">Vui lòng chọn Tủ Điều Khiển (DeviceHub)</p>
+                          <p className="text-base font-semibold text-text-main">Vui lòng chọn Tủ Điều Khiển (DeviceHub)</p>
                           <p className="text-xs text-text-muted leading-relaxed">
                             {hubs.length === 0
                               ? 'Khu vực này hiện chưa có Tủ điều khiển nào được kết nối.'
@@ -1055,7 +1034,7 @@ export default function ScheduleHistory() {
                           <div className="w-14 h-14 rounded-2xl bg-surface-panel ring-1 ring-black/[0.06] shadow-sm flex items-center justify-center text-text-muted">
                             <Cpu size={28} weight="bold" />
                           </div>
-                          <p className="text-base font-bold text-text-main">Vui lòng chọn Thiết Bị Mục Tiêu</p>
+                          <p className="text-base font-semibold text-text-main">Vui lòng chọn Thiết Bị Mục Tiêu</p>
                           <p className="text-xs text-text-muted leading-relaxed">
                             {devices.length === 0
                               ? 'Tủ này không có thiết bị con nào.'
@@ -1072,7 +1051,7 @@ export default function ScheduleHistory() {
                           <div className="w-14 h-14 rounded-2xl bg-surface-panel ring-1 ring-black/[0.06] shadow-sm flex items-center justify-center text-text-muted">
                             <CalendarBlank size={28} weight="bold" />
                           </div>
-                          <p className="text-base font-bold text-text-main">Không tìm thấy bản ghi lịch trình nào</p>
+                          <p className="text-base font-semibold text-text-main">Không tìm thấy bản ghi lịch trình nào</p>
                           <p className="text-xs text-text-muted leading-relaxed">
                             Thử điều chỉnh dải ngày hoặc kiểm tra lại bộ lọc để tìm kiếm bản ghi khác.
                           </p>
@@ -1108,17 +1087,17 @@ export default function ScheduleHistory() {
                         >
                           {/* 1. Khung Giờ & Ngày */}
                           <td className="py-4.5 sm:py-5 px-5">
-                            <div className="flex items-center gap-1.5 font-mono text-sm sm:text-base font-bold text-text-main tracking-tight">
+                            <div className="flex items-center gap-1.5 font-mono text-sm sm:text-base font-semibold text-slate-800 tracking-tight">
                               <span>{item.startTime}</span>
                               <span className="text-slate-400 font-normal text-xs">→</span>
                               <span>{item.endTime}</span>
                               {isOvernight && (
-                                <span className="text-[10px] font-sans font-bold px-1.5 py-0.5 rounded bg-brand-orange/10 text-brand-orange ring-1 ring-brand-orange/20">
+                                <span className="text-[10px] font-sans font-medium px-1.5 py-0.5 rounded bg-brand-orange/10 text-brand-orange ring-1 ring-brand-orange/20">
                                   +1 ngày
                                 </span>
                               )}
                               {hasRunDuration && (
-                                <span className="ml-1 text-[10px] font-sans font-medium px-2 py-0.5 bg-black/[0.03] text-slate-600 ring-1 ring-black/[0.04] rounded-md">
+                                <span className="ml-1 text-[10px] font-sans font-medium px-2 py-0.5 bg-black/[0.03] text-slate-600 border border-black/[0.04] rounded-md">
                                   {formatDurationSeconds(effectiveDuration)}
                                 </span>
                               )}
@@ -1126,7 +1105,7 @@ export default function ScheduleHistory() {
                             <div className="flex items-center gap-1.5 text-xs text-slate-500 font-mono mt-1">
                               <span>{item.occurrenceDate || item.runDate}</span>
                               {item.repeatEndDate && (
-                                <span className="text-[11px] text-slate-400 font-sans">
+                                <span className="text-[11px] text-slate-400 font-sans font-normal">
                                   (Đến: {item.repeatEndDate})
                                 </span>
                               )}
@@ -1136,10 +1115,10 @@ export default function ScheduleHistory() {
                           {/* 2. Lệnh & Slot */}
                           <td className="py-4.5 sm:py-5 px-5">
                             <div className="flex flex-col items-start gap-1">
-                              <span className="font-sans font-semibold text-xs sm:text-sm text-text-main">
+                              <span className="font-sans font-medium text-xs sm:text-sm text-slate-800">
                                 {translateDeviceAction(item.iotActionCode || item.deviceAction)}
                               </span>
-                              <span className="text-xs font-mono font-medium text-slate-500 bg-black/[0.03] px-2 py-0.5 rounded-md ring-1 ring-black/[0.04]">
+                              <span className="text-[11px] font-mono font-normal text-slate-500 bg-black/[0.03] px-2 py-0.5 rounded border border-black/[0.04]">
                                 Slot {formatSlotIndex(item.scheduleIotIndex)}
                               </span>
                             </div>
@@ -1148,7 +1127,7 @@ export default function ScheduleHistory() {
                           {/* 3. Loại Lịch & Tuần */}
                           <td className="py-4.5 sm:py-5 px-5">
                             <div className="flex flex-col gap-1.5 items-start">
-                              <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold ${typeBadge.badgeClass}`}>
+                              <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium ${typeBadge.badgeClass}`}>
                                 {typeBadge.label}
                               </span>
 
@@ -1159,7 +1138,7 @@ export default function ScheduleHistory() {
                                       key={d.bit}
                                       className={`text-[9px] px-1.5 py-0.5 rounded font-mono transition-all ${
                                         d.isActive
-                                          ? 'bg-brand-blue text-white font-bold'
+                                          ? 'bg-brand-blue text-white font-medium shadow-2xs'
                                           : 'bg-black/[0.03] text-slate-300 font-normal'
                                       }`}
                                       title={`${d.label}: ${d.isActive ? 'Bật' : 'Tắt'}`}
@@ -1174,7 +1153,7 @@ export default function ScheduleHistory() {
 
                           {/* 4. Trạng Thái Lịch (Lifecycle Occurrence) */}
                           <td className="py-4.5 sm:py-5 px-5">
-                            <div className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold ${statusInfo.badgeClass}`}>
+                            <div className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium ${statusInfo.badgeClass}`}>
                               <div className={`w-2 h-2 rounded-full shrink-0 ${statusInfo.dotColorClass}`} />
                               <span>{statusInfo.label}</span>
                             </div>
@@ -1194,10 +1173,10 @@ export default function ScheduleHistory() {
                                   {formatWallClockDateTime(item.occurrenceLastAttemptAt)}
                                 </p>
                               ) : (
-                                <p className="text-slate-400 text-xs italic">Chưa xuất bản</p>
+                                <p className="text-slate-400 text-xs italic font-normal">Chưa xuất bản</p>
                               )}
                               {(item.occurrenceRetryCount ?? 0) > 0 && (
-                                <span className="inline-block text-[10px] text-amber-700 font-bold bg-amber-50 ring-1 ring-amber-200/80 px-2 py-0.5 rounded-md">
+                                <span className="inline-block text-[10px] text-amber-700 font-medium bg-amber-50 ring-1 ring-amber-200/80 px-2 py-0.5 rounded-md">
                                   Retry: {item.occurrenceRetryCount} lần
                                 </span>
                               )}
@@ -1211,8 +1190,8 @@ export default function ScheduleHistory() {
                                 e.stopPropagation();
                                 handleOpenDetail(item);
                               }}
-                              className="group/btn inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-surface-base hover:bg-white text-text-muted hover:text-brand-blue ring-1 ring-black/[0.04] hover:ring-black/10 transition-all active:scale-95 ml-auto cursor-pointer shadow-2xs hover:shadow-xs"
-                              title="Xem toàn bộ audit, mã ID và JSON thô"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-base hover:bg-white text-text-muted hover:text-brand-blue ring-1 ring-black/5 hover:ring-brand-blue/20 hover:shadow-2xs transition-all duration-300 ease-spring active:scale-95 text-xs font-medium cursor-pointer"
+                              title="Xem chi tiết phiên chạy"
                             >
                               <Eye size={14} weight="bold" />
                               <span>Chi tiết</span>
@@ -1297,21 +1276,6 @@ export default function ScheduleHistory() {
           </div>
         )}
       </div>
-
-      {/* Zone Selection Onboarding Modal */}
-      <ZoneSelectionModal
-        isOpen={isZoneModalOpen}
-        zones={zones}
-        selectedZone={zoneFilter}
-        onSelectZone={(val) => {
-          setZoneFilter(val);
-          setHubFilter('');
-          setDeviceId('');
-          setDevices([]);
-          setCurrentPage(1);
-        }}
-        onClose={() => setIsZoneModalOpen(false)}
-      />
 
       {/* Slide-over Detail Drawer */}
       <ScheduleDetailDrawer

@@ -235,11 +235,11 @@ export const ScheduleTimelineVisualizer: React.FC<ScheduleTimelineVisualizerProp
 
             <div className="flex items-center gap-2 px-3 py-0.5">
               <Calendar size={16} weight="bold" className="text-brand-blue" />
-              <span className="text-xs sm:text-sm font-bold font-mono text-text-main">
+              <span className="text-xs sm:text-sm font-semibold font-mono text-slate-800">
                 {activeDate}
               </span>
               {isViewingToday && (
-                <span className="text-[10px] font-sans font-bold px-1.5 py-0.2 rounded bg-brand-blue/10 text-brand-blue ring-1 ring-brand-blue/20">
+                <span className="text-[10px] font-sans font-medium px-1.5 py-0.2 rounded bg-brand-blue/10 text-brand-blue ring-1 ring-brand-blue/20">
                   Hôm nay
                 </span>
               )}
@@ -266,7 +266,7 @@ export const ScheduleTimelineVisualizer: React.FC<ScheduleTimelineVisualizerProp
                   onClick={() => setActiveDate(d)}
                   className={`text-[11px] font-mono px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
                     activeDate === d
-                      ? 'bg-brand-blue text-white font-bold shadow-2xs'
+                      ? 'bg-brand-blue text-white font-medium shadow-2xs'
                       : 'bg-white text-slate-500 hover:text-text-main ring-1 ring-black/[0.04]'
                   }`}
                 >
@@ -279,23 +279,23 @@ export const ScheduleTimelineVisualizer: React.FC<ScheduleTimelineVisualizerProp
 
         {/* Day KPI Summary Badges */}
         <div className="flex items-center gap-2 flex-wrap text-xs font-mono">
-          <span className="px-3 py-1.5 rounded-xl bg-white ring-1 ring-black/[0.06] text-text-main font-semibold shadow-2xs">
-            Tổng chạy: <strong className="text-brand-blue">{dayStats.totalDurationText}</strong> ({dayStats.totalRuns} lần)
+          <span className="px-3 py-1.5 rounded-xl bg-white ring-1 ring-black/[0.06] text-slate-700 font-medium shadow-2xs">
+            Tổng chạy: <span className="text-brand-blue font-semibold">{dayStats.totalDurationText}</span> ({dayStats.totalRuns} lần)
           </span>
 
-          <span className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200/70 font-semibold shadow-2xs">
-            Đồng bộ: <strong>{dayStats.syncedOrFinished}</strong> ({dayStats.completionRate}%)
+          <span className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200/70 font-medium shadow-2xs">
+            Đồng bộ: <span className="font-semibold">{dayStats.syncedOrFinished}</span> ({dayStats.completionRate}%)
           </span>
 
           {dayStats.missed > 0 && (
-            <span className="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-800 ring-1 ring-rose-200/70 font-semibold shadow-2xs">
-              Lỡ lịch: <strong>{dayStats.missed}</strong>
+            <span className="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-800 ring-1 ring-rose-200/70 font-medium shadow-2xs">
+              Lỡ lịch: <span className="font-semibold">{dayStats.missed}</span>
             </span>
           )}
 
           {dayStats.deleted > 0 && (
-            <span className="px-3 py-1.5 rounded-xl bg-black/[0.03] text-slate-600 ring-1 ring-black/[0.06] font-medium">
-              Đã xóa: <strong>{dayStats.deleted}</strong>
+            <span className="px-3 py-1.5 rounded-xl bg-black/[0.03] text-slate-600 ring-1 ring-black/[0.06] font-normal">
+              Đã xóa: <span className="font-semibold">{dayStats.deleted}</span>
             </span>
           )}
         </div>
@@ -305,8 +305,8 @@ export const ScheduleTimelineVisualizer: React.FC<ScheduleTimelineVisualizerProp
       {laidOutChannels.length === 0 ? (
         <div className="py-16 flex flex-col items-center justify-center text-center p-6 bg-white/60 rounded-2xl border border-dashed border-black/10">
           <CalendarBlank size={36} weight="regular" className="text-text-muted/50 mb-2" />
-          <p className="text-sm font-bold text-text-main">Không có lịch trình nào trong ngày {activeDate}</p>
-          <p className="text-xs text-text-muted max-w-sm mt-1">
+          <p className="text-sm font-semibold text-text-main">Không có lịch trình nào trong ngày {activeDate}</p>
+          <p className="text-xs text-text-muted max-w-sm mt-1 font-normal">
             Chọn ngày khác hoặc chuyển sang chế độ Xem Dạng Bảng để tìm kiếm bản ghi.
           </p>
         </div>
@@ -316,9 +316,9 @@ export const ScheduleTimelineVisualizer: React.FC<ScheduleTimelineVisualizerProp
           {/* A. Top Master 24h Axis Ruler */}
           <div className="flex border-b border-black/[0.06] bg-surface-base/80 select-none rounded-t-2xl">
             {/* Cột tiêu đề Kênh bên trái */}
-            <div className="w-36 sm:w-44 shrink-0 px-4 py-3 border-r border-black/[0.06] flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase tracking-wider font-sans">
+            <div className="w-36 sm:w-44 shrink-0 px-4 py-3 border-r border-black/[0.06] flex items-center justify-between text-[11px] font-semibold text-slate-500 uppercase tracking-wider font-sans">
               <span>Kênh / Slot</span>
-              <span className="text-slate-400 font-mono text-[10px]">{laidOutChannels.length} kênh</span>
+              <span className="text-slate-400 font-mono text-[10px] font-normal">{laidOutChannels.length} kênh</span>
             </div>
 
             {/* Trục 24 Giờ bên phải */}
@@ -332,7 +332,7 @@ export const ScheduleTimelineVisualizer: React.FC<ScheduleTimelineVisualizerProp
                     className="absolute top-0 bottom-0 flex flex-col items-center justify-between py-1.5 -translate-x-1/2 pointer-events-none"
                     style={{ left: `${percent}%` }}
                   >
-                    <span className={`text-[10px] font-mono font-semibold ${isNight ? 'text-slate-400' : 'text-text-main'}`}>
+                    <span className={`text-[10px] font-mono font-medium ${isNight ? 'text-slate-400' : 'text-slate-600'}`}>
                       {hour.toString().padStart(2, '0')}:00
                     </span>
                     <div className="w-px h-2 bg-black/10" />
@@ -368,10 +368,10 @@ export const ScheduleTimelineVisualizer: React.FC<ScheduleTimelineVisualizerProp
                   {/* Channel Label Column */}
                   <div className="w-36 sm:w-44 shrink-0 px-4 py-3.5 border-r border-black/[0.06] flex flex-col justify-center gap-0.5 bg-surface-base/30">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-mono font-bold text-text-main">
+                      <span className="text-xs font-mono font-semibold text-slate-800">
                         Slot {formatSlotIndex(channel.slotIndex)}
                       </span>
-                      <span className="text-[10px] font-sans font-semibold text-brand-blue bg-brand-blue/10 px-1.5 py-0.2 rounded">
+                      <span className="text-[10px] font-sans font-medium text-brand-blue bg-brand-blue/10 px-1.5 py-0.2 rounded">
                         {channel.runs.length} lần
                       </span>
                     </div>

@@ -136,7 +136,7 @@ export default function DeviceCombobox({
 
       {/* Searchable Dropdown Menu (Soft Structuralism Popover) */}
       <div
-        className={`absolute z-[100] mt-1.5 min-w-[260px] sm:min-w-[320px] w-max max-w-sm bg-white rounded-xl shadow-volume-panel ring-1 ring-black/[0.08] p-1.5 transition-all duration-200 origin-top ${
+        className={`absolute z-[100] mt-1.5 min-w-[280px] sm:min-w-[360px] md:min-w-[420px] w-max max-w-lg bg-white rounded-xl shadow-volume-panel ring-1 ring-black/[0.08] p-1.5 transition-all duration-200 origin-top ${
           dropdownAlign === 'right' ? 'right-0' : 'left-0'
         } ${
           isOpen

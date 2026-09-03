@@ -1,4 +1,4 @@
-import { Terminal, Gear, SignOut, CaretDoubleLeft, List, ChartLineUp, ToggleRight, Waveform, Scales, CalendarCheck } from "@phosphor-icons/react";
+import { Terminal, Gear, SignOut, CaretDoubleLeft, List, ChartLineUp, ToggleRight, Waveform, Scales, CalendarCheck, Camera } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 import { Outlet, NavLink } from "react-router-dom";
 import gsap from "gsap";
@@ -156,6 +156,17 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
             </NavLink>
 
             <NavLink
+              to="/shrimp-tray-ai"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className={({ isActive }) => `mobile-nav-link group flex items-center justify-start px-6 py-3.5 text-base font-semibold rounded-2xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
+            >
+              <div className="flex items-center gap-3">
+                <Camera size={22} weight="regular" />
+                <span>Ảnh AI Nhá Tôm</span>
+              </div>
+            </NavLink>
+
+            <NavLink
               to="/analytics"
               onClick={() => setIsMobileMenuOpen(false)}
               className={({ isActive }) => `mobile-nav-link group flex items-center justify-start px-6 py-3.5 text-base font-semibold rounded-2xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
@@ -276,6 +287,18 @@ export default function MainLayout({ onLogout }: MainLayoutProps) {
               <div className="flex items-center gap-3 overflow-hidden whitespace-nowrap">
                 <Scales size={20} weight={isActive ? "bold" : "regular"} className="shrink-0" />
                 {!isCollapsed && <span>Cân điện tử</span>}
+              </div>
+            )}
+          </NavLink>
+
+          <NavLink
+            to="/shrimp-tray-ai"
+            className={({ isActive }) => `group flex items-center ${isCollapsed ? 'justify-center px-0 py-3 mx-2' : 'justify-start px-4 py-3'} text-sm font-semibold rounded-xl transition-all duration-300 ease-out active:scale-[0.98] ${isActive ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-inset ring-white/10 hover:bg-[#005CE6] hover:shadow-volume-btn-hover' : 'text-text-muted hover:text-text-main hover:bg-surface-input'}`}
+          >
+            {({ isActive }) => (
+              <div className="flex items-center gap-3 overflow-hidden whitespace-nowrap">
+                <Camera size={20} weight={isActive ? "bold" : "regular"} className="shrink-0" />
+                {!isCollapsed && <span>Ảnh AI Nhá Tôm</span>}
               </div>
             )}
           </NavLink>

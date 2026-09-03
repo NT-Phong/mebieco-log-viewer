@@ -277,7 +277,6 @@ export default function ScheduleHistory() {
         });
 
         if (isMounted) {
-          const isUuid = (str?: string) => Boolean(str && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str.trim()));
           const currentHub = hubs.find(h => h.value === hubFilter);
           const targetHubId = hubFilter.toLowerCase().trim();
           const targetHubName = (currentHub?.label || '').toLowerCase().trim();
@@ -299,18 +298,12 @@ export default function ScheduleHistory() {
           }
 
           if (hubDevices.length > 0) {
-            const mapped: DeviceOption[] = hubDevices.map((d: any) => {
-              const rawPond = d.pondName || d.PondName || d.pond?.name || currentHub?.pondName;
-              const pondDisplay = rawPond && !isUuid(rawPond) ? rawPond : undefined;
-
-              return {
-                value: d.id,
-                label: d.name || d.deviceName || d.deviceId || 'Thiết bị',
-                serial: d.deviceCode || d.deviceId || undefined,
-                pondName: pondDisplay,
-                isOnline: d.isOnline
-              };
-            });
+            const mapped: DeviceOption[] = hubDevices.map((d: any) => ({
+              value: d.id,
+              label: d.name || d.deviceName || d.deviceId || 'Thiết bị',
+              serial: d.deviceCode || d.deviceId || undefined,
+              isOnline: d.isOnline
+            }));
             setDevices(mapped);
 
             // If current deviceId is not in mapped list, auto-select the first device of this hub
@@ -326,8 +319,7 @@ export default function ScheduleHistory() {
             const fallbackOption: DeviceOption = {
               value: hubFilter,
               label: currentHub?.label || 'Tủ điều khiển chính',
-              serial: currentHub?.serial,
-              pondName: currentHub?.pondName
+              serial: currentHub?.serial
             };
             setDevices([fallbackOption]);
             setDeviceId(hubFilter);
@@ -610,8 +602,8 @@ export default function ScheduleHistory() {
               />
             </div>
 
-            {/* 2. Tủ / DeviceHub (Disabled if no Zone selected) */}
-            <div className="w-44 sm:w-56 shrink-0">
+            {/* 2. Tủ / DeviceHub (Disabled if no Zone selected) - Kéo dài diện tích hiển thị đầy đủ */}
+            <div className="w-full sm:w-auto sm:min-w-[280px] lg:min-w-[340px] xl:min-w-[380px] shrink-0">
               <DeviceCombobox
                 label="Tủ:"
                 options={hubs}

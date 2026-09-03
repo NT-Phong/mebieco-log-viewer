@@ -1,4 +1,4 @@
-import { ArrowRight, X, Funnel, ArrowsClockwise, WarningCircle, CaretLeft, CaretRight, Calculator, CaretDown, Lightning, Scales } from "@phosphor-icons/react";
+import { ArrowRight, X, Funnel, ArrowsClockwise, WarningCircle, CaretLeft, CaretRight, Calculator, CaretDown } from "@phosphor-icons/react";
 import { useRef, useState, useEffect } from "react";
 import { useSessionStorage } from "../hooks/useSessionStorage";
 import { telemetryApi } from "../api/telemetryApi";
@@ -12,6 +12,7 @@ import MultiSelectDropdown from "../components/ui/MultiSelectDropdown";
 import JsonTreeViewer from "../components/ui/JsonTreeViewer";
 import { translateTelemetryCode, TELEMETRY_CODE_OPTIONS } from "../lib/telemetryHelpers";
 import SensorOfflineBatchCard from "../components/ui/SensorOfflineBatchCard";
+import PeriodicStatusTelemetryCard from "../components/ui/PeriodicStatusTelemetryCard";
 import { useSearchParams } from "react-router-dom";
 
 gsap.registerPlugin(useGSAP);
@@ -349,8 +350,8 @@ export default function Logs() {
               dataObj = row.data;
             }
           }
-          const childDevices = dataObj?.DeviceData ?? dataObj?.Data ?? [];
-          const vfdData = dataObj?.VfdData ?? null;
+          const childDevices = dataObj?.DeviceData ?? dataObj?.deviceData ?? dataObj?.Data ?? dataObj?.data ?? [];
+          const vfdData = dataObj?.VfdData ?? dataObj?.vfdData ?? null;
 
           return {
             deviceHubId: row.deviceHubId,
@@ -933,107 +934,11 @@ export default function Logs() {
                             deviceId={item.iotDeviceId || item.hubIotDeviceId}
                           />
                         ) : item.code === 300 || item.code == null ? (
-                          <div className="flex flex-col gap-3">
-                            {/* VFD (Biến tần) Status Card if present */}
-                            {item.vfdData && (
-                              <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl ring-1 transition-all ${
-                                !item.vfdData.IsConnected || (item.vfdData.ErrorCode !== 0 && item.vfdData.ErrorCode !== undefined)
-                                  ? 'bg-rose-50/80 ring-rose-200/80 text-rose-800'
-                                  : 'bg-emerald-50/60 ring-emerald-200/70 text-emerald-800'
-                              }`}>
-                                <div className="flex items-center gap-2.5">
-                                  <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 shadow-2xs ${
-                                    !item.vfdData.IsConnected || (item.vfdData.ErrorCode !== 0 && item.vfdData.ErrorCode !== undefined)
-                                      ? 'bg-rose-100 text-rose-600 ring-1 ring-rose-200'
-                                      : 'bg-emerald-100 text-emerald-600 ring-1 ring-emerald-200'
-                                  }`}>
-                                    <Lightning size={16} weight="fill" />
-                                  </div>
-                                  <div className="flex flex-col">
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-xs font-bold font-sans">Biến tần (VFD)</span>
-                                      <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded shadow-2xs ${
-                                        item.vfdData.IsConnected ? 'bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200' : 'bg-rose-100 text-rose-700 ring-1 ring-rose-200'
-                                      }`}>
-                                        {item.vfdData.IsConnected ? 'KẾT NỐI' : 'MẤT KẾT NỐI'}
-                                      </span>
-                                    </div>
-                                    {item.vfdData.Message && (
-                                      <span className="text-[11px] font-medium opacity-90 tracking-tight mt-0.5 font-sans">
-                                        {item.vfdData.Message}
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-
-                                {item.vfdData.ErrorCode !== undefined && item.vfdData.ErrorCode !== 0 && (
-                                  <div className="text-[10px] font-mono font-bold px-2 py-1 rounded-md bg-rose-100 text-rose-700 self-start sm:self-center ring-1 ring-rose-200 shadow-2xs">
-                                    Mã lỗi: {item.vfdData.ErrorCode}
-                                  </div>
-                                )}
-                              </div>
-                            )}
-
-                            {/* Device Data Grid */}
-                            <div className="flex flex-wrap gap-2.5">
-                              {statusList.length === 0 && !item.vfdData && (
-                                <span className="text-text-muted text-sm font-sans italic">Gói tin không chứa thiết bị</span>
-                              )}
-                              {statusList.filter((d: any) => {
-                                if (statusFilter !== 'fault') return true;
-                                const s = String(d.Status).toUpperCase();
-                                return s === '3' || s === 'ERR' || s === 'FAULT' || s === 'ERROR';
-                              }).map((device: any, i: number) => {
-                                const s = String(device.Status).toUpperCase();
-                                let statusColor = "bg-slate-400";
-                                let ringColor = "ring-slate-300";
-                                let textColor = "text-text-muted";
-                                let glow = "shadow-inner";
-                                let bgCard = "bg-surface-input";
-
-                                if (s === '1' || s === 'ON') {
-                                  statusColor = "bg-[#10B981]";
-                                  ringColor = "ring-[#10B981]/30";
-                                  textColor = "text-[#10B981]";
-                                  glow = "shadow-[0_0_8px_rgba(16,185,129,0.4)]";
-                                  bgCard = "bg-white";
-                                } else if (s === '3' || s === 'ERR' || s === 'FAULT' || s === 'ERROR') {
-                                  statusColor = "bg-brand-orange";
-                                  ringColor = "ring-brand-orange/30";
-                                  textColor = "text-brand-orange";
-                                  glow = "shadow-[0_0_12px_rgba(253,105,0,0.4)] animate-pulse";
-                                  bgCard = "bg-brand-orange/5";
-                                }
-
-                                return (
-                                  <div key={i} className={`flex items-center gap-2.5 ${bgCard} ring-1 ring-black/[0.04] px-3 py-2 rounded-xl shadow-sm hover:shadow-md transition-all duration-300`}>
-                                    <div className={`w-2 h-2 rounded-full ${statusColor} ${ringColor} ring-4 ${glow} shrink-0`}></div>
-                                    
-                                    {device.DeviceId !== undefined && (
-                                      <span className="text-[10px] font-mono font-bold text-slate-400/90 shrink-0" title={`Mã thiết bị: ${device.DeviceId}`}>
-                                        #{device.DeviceId}
-                                      </span>
-                                    )}
-
-                                    <span className="text-[12.5px] font-semibold text-slate-700 font-sans tracking-tight">
-                                      {device.DeviceName || `Thiết bị ${device.Index ?? i}`}
-                                    </span>
-
-                                    {device.Weight !== undefined && device.Weight !== null && (
-                                      <span className="text-[10px] font-mono font-bold bg-amber-50 text-amber-800 ring-1 ring-amber-200/70 px-1.5 py-0.5 rounded-md flex items-center gap-1 shadow-2xs" title={`Khối lượng: ${device.Weight} kg`}>
-                                        <Scales size={11} weight="bold" className="text-amber-600" />
-                                        {device.Weight} kg
-                                      </span>
-                                    )}
-
-                                    <span className={`text-[10px] font-bold uppercase tracking-[0.08em] ${textColor} bg-white shadow-sm ring-1 ring-black/5 px-2 py-0.5 rounded-md font-mono shrink-0`}>
-                                      {device.Message || device.Status || "N/A"}
-                                    </span>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
+                          <PeriodicStatusTelemetryCard
+                            vfdData={item.vfdData}
+                            devices={statusList}
+                            statusFilter={statusFilter}
+                          />
                         ) : [101, 102, 103, 104, 105, 111, 112, 501, 502, 507, 999].includes(item.code) ? (
                           <div className="text-sm font-medium text-slate-700 bg-slate-50/50 px-4 py-3 rounded-xl ring-1 ring-slate-100 shadow-sm">
                             <div className="text-slate-500 font-bold uppercase tracking-wider text-[10px] mb-2 flex items-center gap-1.5">

@@ -26,6 +26,8 @@ export interface VfdDataPayload {
   faultString?: string;
   Message?: string;
   message?: string;
+  Messsage?: string; // Hỗ trợ lỗi chính tả từ firmware gateway
+  messsage?: string;
   IsConnected?: boolean;
   isConnected?: boolean;
   OutputPower?: number;
@@ -50,6 +52,9 @@ export interface DeviceItemPayload {
   weight?: number;
   Message?: string;
   message?: string;
+  Shrimp_Nibbling?: number;
+  shrimp_nibbling?: number;
+  ShrimpNibbling?: number;
   [key: string]: any;
 }
 
@@ -66,7 +71,7 @@ export const PeriodicStatusTelemetryCard: React.FC<PeriodicStatusTelemetryCardPr
   statusFilter = 'all',
   className = ''
 }) => {
-  // Trích xuất và chuẩn hóa thông số Biến tần (VFD)
+  // 1. Trích xuất và chuẩn hóa thông số Biến tần (VFD)
   const vfd = useMemo(() => {
     if (!vfdData) return null;
 
@@ -74,6 +79,11 @@ export const PeriodicStatusTelemetryCard: React.FC<PeriodicStatusTelemetryCardPr
     const isRunning = vfdData.IsRunning ?? vfdData.isRunning ?? false;
     const isFwd = vfdData.IsFwd ?? vfdData.isFwd ?? true;
     const mode = (vfdData.Mode ?? vfdData.mode ?? 'auto').toLowerCase();
+
+    const hasFreq = vfdData.ActualFreq !== undefined || vfdData.actualFreq !== undefined || vfdData.SetFreq !== undefined || vfdData.setFreq !== undefined;
+    const hasSpeed = vfdData.MotorSpeed !== undefined || vfdData.motorSpeed !== undefined;
+    const hasBusVolt = vfdData.BusVoltage !== undefined || vfdData.busVoltage !== undefined;
+    const hasCurrent = vfdData.OutputCurrent !== undefined || vfdData.outputCurrent !== undefined;
 
     const actualFreq = Number(vfdData.ActualFreq ?? vfdData.actualFreq ?? 0);
     const setFreq = Number(vfdData.SetFreq ?? vfdData.setFreq ?? 0);
@@ -85,17 +95,36 @@ export const PeriodicStatusTelemetryCard: React.FC<PeriodicStatusTelemetryCardPr
 
     const faultCode = vfdData.FaultCode ?? vfdData.faultCode ?? vfdData.ErrorCode ?? vfdData.errorCode ?? 0;
     const isFault = Boolean(
-      vfdData.IsFault ??
-      vfdData.isFault ??
-      (faultCode !== 0)
+      (vfdData.IsFault ?? vfdData.isFault) ||
+      (faultCode !== 0) ||
+      !isConnected
     );
-    const faultString = vfdData.FaultString ?? vfdData.faultString ?? vfdData.Message ?? vfdData.message ?? (faultCode !== 0 ? `Lỗi mã #${faultCode}` : 'Hoạt động bình thường');
+
+    // Hỗ trợ cả Messsage (3 chữ 's') và Message chuẩn
+    const rawFaultMessage = vfdData.Messsage ?? vfdData.messsage ?? vfdData.Message ?? vfdData.message ?? vfdData.FaultString ?? vfdData.faultString;
+
+    let faultString = rawFaultMessage;
+    if (!faultString) {
+      if (faultCode !== 0) {
+        faultString = `Lỗi biến tần (Mã #${faultCode})`;
+      } else if (!isConnected) {
+        faultString = 'Mất kết nối biến tần';
+      } else {
+        faultString = 'Hoạt động bình thường';
+      }
+    } else if (typeof rawFaultMessage === 'string' && (rawFaultMessage.toLowerCase().includes('485 cable breakage') || rawFaultMessage.toLowerCase().includes('power loss'))) {
+      faultString = 'Mất kết nối RS-485 / Mất nguồn biến tần';
+    }
 
     return {
       isConnected,
       isRunning,
       isFwd,
       mode,
+      hasFreq,
+      hasSpeed,
+      hasBusVolt,
+      hasCurrent,
       actualFreq,
       setFreq,
       motorSpeed,
@@ -109,9 +138,52 @@ export const PeriodicStatusTelemetryCard: React.FC<PeriodicStatusTelemetryCardPr
     };
   }, [vfdData]);
 
-  // Chuẩn hóa danh sách thiết bị
-  const normalizedDevices = useMemo(() => {
-    return devices.map((d, index) => {
+  // 2. Chuẩn hóa Danh sách Thiết bị (bao gồm thiết bị mới "Nhá Tôm")
+  const actuatorDevices = useMemo(() => {
+    const list: any[] = [];
+
+    devices.forEach((d, index) => {
+      // 1. Kiểm tra nếu là thiết bị "Nhá Tôm" có trường Shrimp_Nibbling
+      if (d.Shrimp_Nibbling !== undefined || d.shrimp_nibbling !== undefined || d.ShrimpNibbling !== undefined) {
+        const val = Number(d.Shrimp_Nibbling ?? d.shrimp_nibbling ?? d.ShrimpNibbling ?? 0);
+        const statusText = val === 1 ? 'Kéo nhá' : val === 0 ? 'Hạ nhá' : String(val);
+        list.push({
+          raw: d,
+          id: d.DeviceId ?? d.deviceId ?? null,
+          name: d.DeviceName ?? d.deviceName ?? 'Nhá Tôm',
+          rawStatus: statusText,
+          weight: null,
+          isNháTom: true,
+          nibblingValue: val,
+          isOn: val === 1,
+          isFault: false
+        });
+        return;
+      }
+
+      // 2. Kiểm tra nếu là object chỉ có duy nhất 1 key liên quan đến Shrimp / Nibbling / Nhá
+      const keys = Object.keys(d);
+      if (keys.length === 1 && typeof d[keys[0]] === 'number') {
+        const kLower = keys[0].toLowerCase();
+        if (kLower.includes('nibbling') || kLower.includes('shrimp') || kLower.includes('nhá') || kLower.includes('nhatom')) {
+          const val = Number(d[keys[0]]);
+          const statusText = val === 1 ? 'Kéo nhá' : val === 0 ? 'Hạ nhá' : String(val);
+          list.push({
+            raw: d,
+            id: null,
+            name: 'Nhá Tôm',
+            rawStatus: statusText,
+            weight: null,
+            isNháTom: true,
+            nibblingValue: val,
+            isOn: val === 1,
+            isFault: false
+          });
+          return;
+        }
+      }
+
+      // 3. Nếu là thiết bị thông thường
       const name = String(d.DeviceName ?? d.deviceName ?? `Thiết bị ${d.Index ?? d.index ?? index}`);
       const id = d.DeviceId ?? d.deviceId ?? d.Index ?? index;
       const rawStatus = String(d.Status ?? d.status ?? 'OFF').toUpperCase();
@@ -120,7 +192,7 @@ export const PeriodicStatusTelemetryCard: React.FC<PeriodicStatusTelemetryCardPr
       const isOn = rawStatus === '1' || rawStatus === 'ON' || rawStatus === 'RUNNING';
       const isFault = rawStatus === '3' || rawStatus === 'ERR' || rawStatus === 'FAULT' || rawStatus === 'ERROR';
 
-      return {
+      list.push({
         raw: d,
         id,
         name,
@@ -128,26 +200,28 @@ export const PeriodicStatusTelemetryCard: React.FC<PeriodicStatusTelemetryCardPr
         weight,
         isOn,
         isFault
-      };
+      });
     });
+
+    return list;
   }, [devices]);
 
-  // Thống kê nhanh số lượng
+  // 3. Thống kê nhanh số lượng thiết bị thực tế
   const stats = useMemo(() => {
-    const total = normalizedDevices.length;
-    const running = normalizedDevices.filter(d => d.isOn).length;
-    const stopped = normalizedDevices.filter(d => !d.isOn && !d.isFault).length;
-    const fault = normalizedDevices.filter(d => d.isFault).length;
+    const total = actuatorDevices.length;
+    const running = actuatorDevices.filter(d => d.isOn).length;
+    const stopped = actuatorDevices.filter(d => !d.isOn && !d.isFault).length;
+    const fault = actuatorDevices.filter(d => d.isFault).length;
     return { total, running, stopped, fault };
-  }, [normalizedDevices]);
+  }, [actuatorDevices]);
 
-  // Lọc theo statusFilter ('all' hoặc 'fault')
+  // 4. Lọc theo statusFilter ('all' hoặc 'fault')
   const displayDevices = useMemo(() => {
     if (statusFilter === 'fault') {
-      return normalizedDevices.filter(d => d.isFault);
+      return actuatorDevices.filter(d => d.isFault);
     }
-    return normalizedDevices;
-  }, [normalizedDevices, statusFilter]);
+    return actuatorDevices;
+  }, [actuatorDevices, statusFilter]);
 
   return (
     <div className={`flex flex-col gap-2.5 w-full ${className}`}>
@@ -159,7 +233,7 @@ export const PeriodicStatusTelemetryCard: React.FC<PeriodicStatusTelemetryCardPr
         <div className="bg-surface-base rounded-xl ring-1 ring-black/[0.04] p-2.5 sm:p-3 shadow-2xs transition-all">
           {/* Hàng 1: Tiêu đề + Huy hiệu trạng thái + Cảnh báo lỗi */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-[11.5px] font-bold text-text-main uppercase tracking-wider font-sans">
                 Biến tần (VFD)
               </span>
@@ -191,14 +265,14 @@ export const PeriodicStatusTelemetryCard: React.FC<PeriodicStatusTelemetryCardPr
               </span>
 
               {/* Huy hiệu Chiều quay */}
-              <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-white text-text-muted ring-1 ring-black/5">
+              <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-white text-text-muted ring-black/5">
                 {vfd.isFwd ? 'FWD' : 'REV'}
               </span>
             </div>
 
-            {/* Huy hiệu Cảnh báo lỗi nếu có (gọn gàng, nằm ngay trên thanh) */}
+            {/* Huy hiệu Cảnh báo lỗi (gọn gàng, tích hợp trực tiếp) */}
             {vfd.isFault && (
-              <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 ring-1 ring-rose-200 text-[10.5px] font-medium">
+              <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-100/90 text-rose-800 ring-1 ring-rose-200 text-[10.5px] font-medium">
                 <WarningCircle size={13} weight="fill" className="text-rose-600 shrink-0" />
                 <span className="font-semibold">{vfd.faultString}</span>
                 {vfd.faultCode !== 0 && (
@@ -218,12 +292,20 @@ export const PeriodicStatusTelemetryCard: React.FC<PeriodicStatusTelemetryCardPr
                 Tần số (Hz)
               </span>
               <div className="flex items-baseline gap-1 font-mono mt-0.5">
-                <span className="text-sm font-bold text-text-main">
-                  {vfd.actualFreq.toFixed(1)}
-                </span>
-                <span className="text-[11px] text-text-muted font-normal">
-                  / {vfd.setFreq.toFixed(1)} Hz
-                </span>
+                {vfd.hasFreq ? (
+                  <>
+                    <span className="text-sm font-bold text-text-main">
+                      {vfd.actualFreq.toFixed(1)}
+                    </span>
+                    <span className="text-[11px] text-text-muted font-normal">
+                      / {vfd.setFreq.toFixed(1)} Hz
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-xs font-semibold text-text-muted">
+                    {vfd.isConnected ? '0.0 / 0.0 Hz' : '--'}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -233,10 +315,18 @@ export const PeriodicStatusTelemetryCard: React.FC<PeriodicStatusTelemetryCardPr
                 Tốc độ Motor
               </span>
               <div className="flex items-baseline gap-1 font-mono mt-0.5">
-                <span className="text-sm font-bold text-text-main">
-                  {vfd.motorSpeed}
-                </span>
-                <span className="text-[11px] text-text-muted font-normal">RPM</span>
+                {vfd.hasSpeed ? (
+                  <>
+                    <span className="text-sm font-bold text-text-main">
+                      {vfd.motorSpeed}
+                    </span>
+                    <span className="text-[11px] text-text-muted font-normal">RPM</span>
+                  </>
+                ) : (
+                  <span className="text-xs font-semibold text-text-muted">
+                    {vfd.isConnected ? '0 RPM' : '--'}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -246,12 +336,20 @@ export const PeriodicStatusTelemetryCard: React.FC<PeriodicStatusTelemetryCardPr
                 Điện áp DC Bus
               </span>
               <div className="flex items-baseline gap-1 font-mono mt-0.5 truncate">
-                <span className="text-sm font-bold text-text-main">
-                  {vfd.busVoltage.toFixed(1)}V
-                </span>
-                <span className="text-[10px] text-text-muted font-normal truncate">
-                  (Ra: {vfd.outputVoltage.toFixed(1)}V)
-                </span>
+                {vfd.hasBusVolt ? (
+                  <>
+                    <span className="text-sm font-bold text-text-main">
+                      {vfd.busVoltage.toFixed(1)}V
+                    </span>
+                    <span className="text-[10px] text-text-muted font-normal truncate">
+                      (Ra: {vfd.outputVoltage.toFixed(1)}V)
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-xs font-semibold text-text-muted">
+                    {vfd.isConnected ? '0.0V' : '--'}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -261,12 +359,20 @@ export const PeriodicStatusTelemetryCard: React.FC<PeriodicStatusTelemetryCardPr
                 Dòng / Tải
               </span>
               <div className="flex items-baseline gap-1 font-mono mt-0.5 truncate">
-                <span className="text-sm font-bold text-text-main">
-                  {vfd.outputCurrent.toFixed(1)}A
-                </span>
-                <span className="text-[10px] text-text-muted font-normal truncate">
-                  ({vfd.outputPower.toFixed(2)}kW)
-                </span>
+                {vfd.hasCurrent ? (
+                  <>
+                    <span className="text-sm font-bold text-text-main">
+                      {vfd.outputCurrent.toFixed(1)}A
+                    </span>
+                    <span className="text-[10px] text-text-muted font-normal truncate">
+                      ({vfd.outputPower.toFixed(2)}kW)
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-xs font-semibold text-text-muted">
+                    {vfd.isConnected ? '0.0A' : '--'}
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -274,10 +380,10 @@ export const PeriodicStatusTelemetryCard: React.FC<PeriodicStatusTelemetryCardPr
       )}
 
       {/* ============================================================== */}
-      {/* KHỐI 2: DANH SÁCH THIẾT BỊ NGOẠI VI - GỌN GÀNG, KHÔNG GÃY DÒNG  */}
+      {/* KHỐI 2: DANH SÁCH THIẾT BỊ NGOẠI VI & CẢM BIẾN NHÁ TÔM          */}
       {/* ============================================================== */}
       <div className="flex flex-col gap-1.5">
-        {/* Tóm tắt số lượng */}
+        {/* Tóm tắt số lượng thiết bị chấp hành */}
         {stats.total > 0 && (
           <div className="flex items-center justify-between text-xs font-sans px-1 text-text-muted">
             <span className="font-semibold text-text-main text-[11.5px]">
@@ -306,7 +412,7 @@ export const PeriodicStatusTelemetryCard: React.FC<PeriodicStatusTelemetryCardPr
           </div>
         )}
 
-        {/* Danh sách chip thiết bị thanh thoát, vừa vặn 4-5 chip/hàng */}
+        {/* Danh sách chip thiết bị (bao gồm Nhá Tôm) */}
         <div className="flex flex-wrap gap-1.5 sm:gap-2">
           {displayDevices.length === 0 && (
             <span className="text-text-muted text-xs font-sans italic py-1">
@@ -314,10 +420,12 @@ export const PeriodicStatusTelemetryCard: React.FC<PeriodicStatusTelemetryCardPr
             </span>
           )}
 
-          {displayDevices.map((device) => {
+          {/* Render toàn bộ thiết bị */}
+          {displayDevices.map((device, idx) => {
+            const key = device.id != null ? `${device.id}-${device.name}` : `device-${idx}-${device.name}`;
             return (
               <div
-                key={device.id}
+                key={key}
                 className={`h-8.5 px-2.5 py-1 rounded-lg flex items-center gap-1.5 ring-1 transition-all duration-200 ease-spring ${
                   device.isFault
                     ? 'bg-brand-orange/[0.04] ring-brand-orange/30 shadow-2xs hover:-translate-y-0.5'
@@ -337,15 +445,17 @@ export const PeriodicStatusTelemetryCard: React.FC<PeriodicStatusTelemetryCardPr
                   }`}
                 />
 
-                {/* Mã ID */}
-                <span
-                  className="text-[10px] font-mono font-bold text-text-muted/70 shrink-0"
-                  title={`Mã thiết bị: ${device.id}`}
-                >
-                  #{device.id}
-                </span>
+                {/* Mã ID nếu có */}
+                {device.id != null && (
+                  <span
+                    className="text-[10px] font-mono font-bold text-text-muted/70 shrink-0"
+                    title={`Mã thiết bị: ${device.id}`}
+                  >
+                    #{device.id}
+                  </span>
+                )}
 
-                {/* Tên thiết bị gốc */}
+                {/* Tên thiết bị (Nhá Tôm, PaddleWheel_1, etc.) */}
                 <span className={`text-[11.5px] font-sans font-semibold tracking-tight ${
                   device.isFault
                     ? 'text-brand-orange'
@@ -369,7 +479,11 @@ export const PeriodicStatusTelemetryCard: React.FC<PeriodicStatusTelemetryCardPr
 
                 {/* Huy hiệu Trạng thái */}
                 <span
-                  className={`text-[9.5px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ring-1 shadow-2xs ${
+                  className={`px-1.5 py-0.5 rounded shrink-0 ring-1 shadow-2xs ${
+                    device.isNháTom
+                      ? 'text-[10px] font-sans font-semibold'
+                      : 'text-[9.5px] font-mono font-bold uppercase tracking-wider'
+                  } ${
                     device.isFault
                       ? 'bg-brand-orange/10 text-brand-orange ring-brand-orange/30'
                       : device.isOn

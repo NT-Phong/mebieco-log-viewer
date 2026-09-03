@@ -15,7 +15,7 @@ import {
   formatSlotIndex,
   getEffectiveRunSeconds
 } from '../lib/scheduleHelpers';
-import { appendSasToken } from '../lib/blobHelpers';
+import { appendSasToken, checkStorageAccountMismatch } from '../lib/blobHelpers';
 import Dropdown from '../components/ui/Dropdown';
 import DeviceCombobox, { type DeviceOption } from '../components/ui/DeviceCombobox';
 import { DateTimePicker } from '../components/DateTimePicker';
@@ -45,7 +45,9 @@ import {
   CheckCircle,
   ShieldCheck,
   SquaresFour,
-  GridFour
+  GridFour,
+  Columns,
+  Rows
 } from '@phosphor-icons/react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
@@ -71,12 +73,24 @@ export default function ShrimpTrayAiImages() {
   const [zoneFilter, setZoneFilter] = useSessionStorage('st_zoneFilter', searchParams.get('zone') || '');
   const [hubFilter, setHubFilter] = useSessionStorage('st_hubFilter', searchParams.get('hub') || '');
   const [selectedDate, setSelectedDate] = useSessionStorage('st_date', searchParams.get('date') || getTodayString());
-  const [sasToken, setSasToken] = useSessionStorage('st_sasToken', (import.meta.env.VITE_AZURE_BLOB_SAS_TOKEN as string) || '');
+  const envSasOrKey =
+    (import.meta.env.VITE_AZURE_STORAGE_CONNECTION_STRING as string) ||
+    (import.meta.env.VITE_AZURE_BLOB_SAS_TOKEN as string) ||
+    '';
+
+  const [sasToken, setSasToken] = useSessionStorage('st_sasToken', envSasOrKey);
   const [runSearchKeyword, setRunSearchKeyword] = useState('');
+
+  // Tự động đồng bộ từ .env nếu session storage đang rỗng mà .env có giá trị
+  useEffect(() => {
+    if (!sasToken && envSasOrKey) {
+      setSasToken(envSasOrKey);
+    }
+  }, [envSasOrKey]);
 
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
   const [isFilterFullyExpanded, setIsFilterFullyExpanded] = useState(false);
-  const [gridColumns, setGridColumns] = useState<3 | 4>(3);
+  const [gridColumns, setGridColumns] = useState<1 | 2 | 3 | 4>(2);
 
   useEffect(() => {
     if (isFilterExpanded) {
@@ -144,25 +158,25 @@ export default function ShrimpTrayAiImages() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [lightboxIndex]);
 
-  // Animation reveal khi vào trang
+  // Animation reveal khi vào trang theo chuẩn Soft Structuralism
   useGSAP(() => {
     const tl = gsap.timeline();
     tl.fromTo(
       '.reveal-header',
-      { y: -15, opacity: 0, filter: 'blur(8px)' },
-      { y: 0, opacity: 1, filter: 'blur(0px)', duration: 0.8, ease: 'power2.out' }
+      { y: -10, opacity: 0, filter: 'blur(6px)' },
+      { y: 0, opacity: 1, filter: 'blur(0px)', duration: 0.6, ease: 'power3.out' }
     );
     tl.fromTo(
       '.reveal-stats',
-      { y: 20, opacity: 0, filter: 'blur(8px)' },
-      { y: 0, opacity: 1, filter: 'blur(0px)', duration: 0.8, ease: 'power3.out', stagger: 0.08 },
-      '-=0.5'
+      { y: 15, opacity: 0, filter: 'blur(6px)' },
+      { y: 0, opacity: 1, filter: 'blur(0px)', duration: 0.6, ease: 'power3.out', stagger: 0.06 },
+      '-=0.4'
     );
     tl.fromTo(
       '.reveal-body',
-      { y: 25, opacity: 0, filter: 'blur(10px)' },
-      { y: 0, opacity: 1, filter: 'blur(0px)', duration: 1, ease: 'power3.out' },
-      '-=0.5'
+      { y: 20, opacity: 0, filter: 'blur(8px)' },
+      { y: 0, opacity: 1, filter: 'blur(0px)', duration: 0.8, ease: 'power3.out' },
+      '-=0.4'
     );
   }, { scope: containerRef });
 
@@ -383,6 +397,24 @@ export default function ShrimpTrayAiImages() {
     return { totalRuns, finishedRuns, currentRunImages, isSasConfigured };
   }, [scheduleItems, imageUrls, sasToken]);
 
+  // Lớp CSS lưới hiển thị ảnh AI thích ứng linh hoạt
+  const imageGridClass = useMemo(() => {
+    if (gridColumns === 1) return 'grid-cols-1 max-w-4xl mx-auto gap-6';
+    if (gridColumns === 2) return 'grid-cols-1 xl:grid-cols-2 gap-6';
+    if (gridColumns === 3) return 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5';
+    return 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4';
+  }, [gridColumns]);
+
+  // Kiểm tra xem có ảnh nào bị lệch giữa URL Azure Storage và khóa ký trong cấu hình không
+  const detectedAccountMismatch = useMemo(() => {
+    if (imageUrls.length === 0) return null;
+    for (const url of imageUrls) {
+      const res = checkStorageAccountMismatch(url, sasToken);
+      if (res.isMismatch) return res;
+    }
+    return null;
+  }, [imageUrls, sasToken]);
+
   // Đếm số lượng bộ lọc đang kích hoạt
   const activeFilterCount = (zoneFilter ? 1 : 0) + (hubFilter ? 1 : 0) + (deviceId ? 1 : 0) + (selectedDate !== getTodayString() ? 1 : 0) + (sasToken ? 1 : 0);
 
@@ -393,13 +425,16 @@ export default function ShrimpTrayAiImages() {
     setDevices([]);
     setSelectedDate(getTodayString());
     setRunSearchKeyword('');
+    setImageUrls([]);
+    setScheduleItems([]);
+    setSelectedRun(null);
   };
 
   return (
-    <div ref={containerRef} className="w-full flex flex-col h-full gap-5 relative z-10 overflow-y-auto pr-1 pb-6 selection:bg-brand-blue/20">
+    <div ref={containerRef} className="w-full flex flex-col h-full min-h-0 gap-3.5 sm:gap-4 relative z-10 lg:overflow-hidden overflow-y-auto selection:bg-brand-blue/20">
 
       {/* 1. Premium Unified Filter HUD (Soft Structuralism Design System) */}
-      <div className="reveal-header bg-surface-panel rounded-2xl shadow-sm ring-1 ring-black/[0.04] p-3 px-4 lg:p-4 lg:px-5 shrink-0 z-20 relative flex flex-col transition-all duration-500 ease-spring">
+      <div className="reveal-header bg-surface-panel rounded-[2rem] shadow-volume-panel ring-1 ring-black/[0.04] p-4 px-5 shrink-0 z-20 relative flex flex-col transition-all duration-500 ease-spring">
         {/* Top Row (Always Visible) */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 md:gap-3 flex-1 min-w-0">
@@ -555,7 +590,7 @@ export default function ShrimpTrayAiImages() {
                       setSasToken(e.target.value);
                       setFailedImageUrls(new Set());
                     }}
-                    placeholder="Dán SAS Token hoặc Account Key (nếu container private)..."
+                    placeholder="Dán ConnectionString, SAS Token hoặc Account Key..."
                     className="w-full bg-transparent text-xs text-text-main placeholder:text-slate-400 focus:outline-none font-mono"
                   />
                   {sasToken && (
@@ -572,71 +607,82 @@ export default function ShrimpTrayAiImages() {
                     </button>
                   )}
                 </div>
-                <span className="text-[11px] text-text-muted">
-                  Tự động ký số HMAC-SHA256 giải mã ảnh khi Azure Blob ở chế độ bảo mật riêng tư.
-                </span>
+                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                  {import.meta.env.VITE_AZURE_DEV_BLOB_SAS_TOKEN && (
+                    <span className="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 font-mono font-semibold flex items-center gap-1">
+                      <CheckCircle size={12} weight="fill" className="text-emerald-500" />
+                      DEV: shrimpiotdblobs (Khóa sẵn sàng)
+                    </span>
+                  )}
+                  {(import.meta.env.VITE_AZURE_STORAGE_CONNECTION_STRING || import.meta.env.VITE_AZURE_BLOB_SAS_TOKEN) && (
+                    <span className="px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 ring-1 ring-blue-200/80 font-mono font-semibold flex items-center gap-1">
+                      <CheckCircle size={12} weight="fill" className="text-blue-500" />
+                      STG: shrimpiotstgblobs (Khóa sẵn sàng)
+                    </span>
+                  )}
+                  {sasToken && (
+                    <span className="text-text-muted text-[11px]">
+                      (Đang kích hoạt khóa tùy chỉnh)
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* 3. Quick Stats Bento Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 shrink-0">
-        {/* Card 1: Tổng lần chạy */}
-        <div className="reveal-stats bg-surface-panel rounded-2xl p-4 shadow-sm ring-1 ring-black/[0.04] flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-surface-base ring-1 ring-black/[0.04] flex items-center justify-center text-brand-blue shrink-0">
-            <Clock size={20} weight="bold" />
+      {/* 3. Streamlined Quick Stats Row (Dòng tinh gọn Soft Structuralism) */}
+      <div className="reveal-stats bg-surface-panel rounded-2xl p-2.5 px-4 shadow-volume-panel ring-1 ring-black/[0.04] shrink-0 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-3 sm:gap-6 divide-x divide-black/[0.06]">
+          {/* 1. Tổng lần chạy */}
+          <div className="flex items-center gap-2">
+            <div className="w-6 h-6 rounded-lg bg-blue-50 text-brand-blue ring-1 ring-blue-200/60 flex items-center justify-center shrink-0">
+              <Clock size={14} weight="bold" />
+            </div>
+            <span className="text-[11px] text-text-muted">Lần chạy hôm nay:</span>
+            <span className="text-xs font-bold font-mono text-text-main">{stats.totalRuns}</span>
           </div>
-          <div className="flex flex-col min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted truncate">Lần chạy trong ngày</span>
-            <span className="text-xl font-bold text-text-main tracking-tight">{stats.totalRuns}</span>
+
+          {/* 2. Đã đồng bộ */}
+          <div className="flex items-center gap-2 pl-3 sm:pl-6">
+            <div className="w-6 h-6 rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/60 flex items-center justify-center shrink-0">
+              <CheckCircle size={14} weight="bold" />
+            </div>
+            <span className="text-[11px] text-text-muted">Đã đồng bộ:</span>
+            <span className="text-xs font-bold font-mono text-emerald-600">{stats.finishedRuns}</span>
+          </div>
+
+          {/* 3. Ảnh mẻ đang xem */}
+          <div className="flex items-center gap-2 pl-3 sm:pl-6">
+            <div className="w-6 h-6 rounded-lg bg-purple-50 text-purple-600 ring-1 ring-purple-200/60 flex items-center justify-center shrink-0">
+              <Images size={14} weight="bold" />
+            </div>
+            <span className="text-[11px] text-text-muted">Ảnh mẻ đang xem:</span>
+            <span className="text-xs font-bold font-mono text-purple-600">{stats.currentRunImages}</span>
           </div>
         </div>
 
-        {/* Card 2: Lần chạy hoàn tất */}
-        <div className="reveal-stats bg-surface-panel rounded-2xl p-4 shadow-sm ring-1 ring-black/[0.04] flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/60 flex items-center justify-center shrink-0">
-            <CheckCircle size={20} weight="bold" />
-          </div>
-          <div className="flex flex-col min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted truncate">Đã đồng bộ / Hoàn tất</span>
-            <span className="text-xl font-bold text-text-main tracking-tight">{stats.finishedRuns}</span>
-          </div>
-        </div>
-
-        {/* Card 3: Số ảnh nhận diện */}
-        <div className="reveal-stats bg-surface-panel rounded-2xl p-4 shadow-sm ring-1 ring-black/[0.04] flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 ring-1 ring-purple-200/60 flex items-center justify-center shrink-0">
-            <Images size={20} weight="bold" />
-          </div>
-          <div className="flex flex-col min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted truncate">Ảnh mẻ đang xem</span>
-            <span className="text-xl font-bold text-text-main tracking-tight">{stats.currentRunImages}</span>
-          </div>
-        </div>
-
-        {/* Card 4: Trạng thái xác thực */}
-        <div className="reveal-stats bg-surface-panel rounded-2xl p-4 shadow-sm ring-1 ring-black/[0.04] flex items-center gap-3.5">
-          <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+        {/* 4. Trạng thái xác thực */}
+        <div className="flex items-center gap-2">
+          <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
             stats.isSasConfigured ? 'bg-teal-50 text-teal-600 ring-1 ring-teal-200/60' : 'bg-slate-100 text-slate-500 ring-1 ring-slate-200'
           }`}>
-            <ShieldCheck size={20} weight="bold" />
+            <ShieldCheck size={14} weight="bold" />
           </div>
-          <div className="flex flex-col min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted truncate">Xác thực Azure</span>
-            <span className={`text-xs font-bold tracking-tight truncate ${stats.isSasConfigured ? 'text-teal-700' : 'text-slate-600'}`}>
-              {stats.isSasConfigured ? 'Đã cấu hình chữ ký' : 'Chế độ công khai'}
-            </span>
-          </div>
+          <span className="text-[11px] text-text-muted">
+            Xác thực Azure: <strong className={stats.isSasConfigured ? 'text-emerald-700 font-bold' : 'text-slate-600'}>
+              {stats.isSasConfigured ? 'Khóa sẵn sàng (HMAC-SHA256)' : 'Công khai'}
+            </strong>
+          </span>
         </div>
       </div>
 
       {/* 4. Main Body Split Layout: Left = Schedule Runs Timeline, Right = AI Images Gallery */}
-      <div className="reveal-body grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 min-h-[520px]">
+      <div className="reveal-body grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 flex-1 min-h-0">
 
         {/* Left Column: Schedule Runs Timeline (4 cols on desktop) */}
-        <div className="lg:col-span-4 flex flex-col bg-surface-panel rounded-[2rem] p-5 lg:p-6 shadow-volume-panel ring-1 ring-black/[0.04] h-full max-h-[780px] overflow-hidden">
+        <div className="lg:col-span-4 flex flex-col bg-surface-panel rounded-[2rem] p-5 shadow-volume-panel ring-1 ring-black/[0.04] h-full min-h-0 overflow-hidden">
           <div className="flex flex-col pb-3.5 border-b border-black/[0.04] mb-3.5 gap-2.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -674,7 +720,7 @@ export default function ShrimpTrayAiImages() {
           </div>
 
           {/* Runs Scrollable List */}
-          <div className="flex-1 overflow-y-auto pr-1 space-y-2.5 no-scrollbar">
+          <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-2.5 no-scrollbar">
             {!deviceId ? (
               <div className="flex flex-col items-center justify-center h-64 text-center px-4">
                 <Cpu size={36} weight="duotone" className="text-slate-300 mb-2" />
@@ -707,39 +753,39 @@ export default function ShrimpTrayAiImages() {
                     key={`${item.scheduleTimeId}-${item.occurrenceDate || index}`}
                     type="button"
                     onClick={() => setSelectedRun(item)}
-                    className={`w-full text-left p-3.5 rounded-2xl transition-all duration-300 ease-out cursor-pointer relative group ${
+                    className={`w-full text-left p-4 rounded-2xl transition-all duration-300 ease-spring cursor-pointer relative group ${
                       isSelected
-                        ? 'bg-brand-blue text-white shadow-volume-btn ring-1 ring-brand-blue/30 scale-[1.01]'
-                        : 'bg-surface-base hover:bg-white hover:shadow-sm ring-1 ring-black/[0.04] text-text-main hover:-translate-y-0.5'
+                        ? 'bg-gradient-to-br from-brand-blue to-blue-700 text-white shadow-volume-btn ring-1 ring-white/25 scale-[1.01]'
+                        : 'bg-surface-base hover:bg-white hover:shadow-volume-panel ring-1 ring-black/[0.04] text-text-main hover:-translate-y-0.5'
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center gap-1.5">
-                        <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
-                          isSelected ? 'bg-white/20 text-white' : 'bg-brand-blue/10 text-brand-blue'
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2">
+                        <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-md ${
+                          isSelected ? 'bg-white/20 text-white shadow-xs' : 'bg-brand-blue/10 text-brand-blue ring-1 ring-brand-blue/20'
                         }`}>
                           {formatSlotIndex(item.scheduleIotIndex)}
                         </span>
-                        <span className={`text-xs font-bold tracking-tight ${isSelected ? 'text-white' : 'text-text-main'}`}>
+                        <span className={`text-sm font-bold tracking-tight font-mono ${isSelected ? 'text-white' : 'text-text-main'}`}>
                           {item.startTime ? item.startTime.slice(0, 5) : '--:--'} - {item.endTime ? item.endTime.slice(0, 5) : '--:--'}
                         </span>
                       </div>
 
-                      <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full flex items-center gap-1 ${
+                      <span className={`text-[10.5px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1.5 ${
                         isSelected
-                          ? 'bg-white/20 text-white'
+                          ? 'bg-white/20 text-white backdrop-blur-xs ring-1 ring-white/25'
                           : statusInfo.badgeClass
                       }`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white' : statusInfo.dotColorClass}`}></span>
+                        <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white shadow-[0_0_6px_white]' : statusInfo.dotColorClass}`}></span>
                         {statusInfo.label}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] mt-2 pt-2 border-t border-current/10">
-                      <span className={isSelected ? 'text-white/80' : 'text-text-muted'}>
+                    <div className="flex items-center justify-between text-xs mt-2.5 pt-2 border-t border-current/10">
+                      <span className={isSelected ? 'text-white/85' : 'text-text-muted font-medium'}>
                         {actionLabel}
                       </span>
-                      <span className={`font-mono text-[10px] ${isSelected ? 'text-white/90' : 'text-slate-500'}`}>
+                      <span className={`font-mono text-[11px] ${isSelected ? 'text-white/90' : 'text-slate-500 font-semibold'}`}>
                         {formatDurationSeconds(runSeconds)}
                       </span>
                     </div>
@@ -751,63 +797,97 @@ export default function ShrimpTrayAiImages() {
         </div>
 
         {/* Right Column: AI Images Gallery Grid (8 cols on desktop) */}
-        <div className="lg:col-span-8 flex flex-col bg-surface-panel rounded-[2rem] p-6 lg:p-7 shadow-volume-panel ring-1 ring-black/[0.04] h-full min-h-[500px]">
+        <div className="lg:col-span-8 flex flex-col bg-surface-panel rounded-[2rem] p-5 lg:p-6 shadow-volume-panel ring-1 ring-black/[0.04] h-full min-h-0 overflow-hidden">
 
-          {/* Gallery Header Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-black/[0.04] mb-5 gap-3">
-            <div className="flex flex-col">
+          {/* Gallery Header Bar (Sắp xếp 1 dòng tinh gọn) */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3.5 border-b border-black/[0.04] mb-4 gap-3">
+            <div className="flex flex-col min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <Images size={20} weight="bold" className="text-brand-blue" />
-                <h2 className="text-base font-bold text-text-main">
+                <Images size={18} weight="bold" className="text-brand-blue" />
+                <h2 className="text-sm font-bold text-text-main">
                   Ảnh Nhận Diện AI
                 </h2>
                 {imageUrls.length > 0 && (
-                  <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80">
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80">
                     {imageUrls.length} bức ảnh
                   </span>
                 )}
               </div>
 
               {selectedRun && (
-                <p className="text-xs text-text-muted mt-1">
+                <p className="text-[11px] text-text-muted mt-0.5 truncate">
                   Khung giờ: <span className="font-semibold text-text-main">{selectedRun.startTime?.slice(0, 5)} - {selectedRun.endTime?.slice(0, 5)}</span> ({selectedRun.occurrenceDate || selectedDate}) • {currentDevice ? currentDevice.label : 'Nhá Tôm'} {currentDevice?.pondName ? `(${currentDevice.pondName})` : ''}
                 </p>
               )}
             </div>
 
             {imageUrls.length > 0 && (
-              <div className="flex items-center gap-2">
-                {/* Column toggle */}
-                <div className="hidden sm:flex items-center bg-surface-base rounded-xl p-0.5 ring-1 ring-black/[0.05]">
+              <div className="flex items-center gap-2 shrink-0">
+                {/* 4 Chế độ xem: 1 Cột, 2 Cột, 3 Cột, 4 Cột */}
+                <div className="flex items-center bg-surface-base rounded-xl p-0.5 ring-1 ring-black/[0.05] shadow-input-inner gap-0.5">
+                  <button
+                    onClick={() => setGridColumns(1)}
+                    className={`px-2 py-1 rounded-lg text-xs font-semibold transition-all duration-200 cursor-pointer flex items-center gap-1 ${
+                      gridColumns === 1
+                        ? 'bg-white shadow-xs text-brand-blue font-bold ring-1 ring-black/5'
+                        : 'text-text-muted hover:text-text-main'
+                    }`}
+                    title="Chế độ xem Cực Lớn (1 cột)"
+                  >
+                    <Rows size={13} weight="bold" />
+                    <span>1 Cột</span>
+                  </button>
+                  <button
+                    onClick={() => setGridColumns(2)}
+                    className={`px-2 py-1 rounded-lg text-xs font-semibold transition-all duration-200 cursor-pointer flex items-center gap-1 ${
+                      gridColumns === 2
+                        ? 'bg-white shadow-xs text-brand-blue font-bold ring-1 ring-black/5'
+                        : 'text-text-muted hover:text-text-main'
+                    }`}
+                    title="Chế độ xem Rộng (2 cột - Mặc định)"
+                  >
+                    <Columns size={13} weight="bold" />
+                    <span>2 Cột</span>
+                  </button>
                   <button
                     onClick={() => setGridColumns(3)}
-                    className={`p-1.5 rounded-lg transition-all ${gridColumns === 3 ? 'bg-white shadow-xs text-brand-blue' : 'text-slate-400 hover:text-text-main'}`}
-                    title="Chế độ xem 3 cột"
+                    className={`px-2 py-1 rounded-lg text-xs font-semibold transition-all duration-200 cursor-pointer flex items-center gap-1 ${
+                      gridColumns === 3
+                        ? 'bg-white shadow-xs text-brand-blue font-bold ring-1 ring-black/5'
+                        : 'text-text-muted hover:text-text-main'
+                    }`}
+                    title="Chế độ xem Lưới vừa (3 cột)"
                   >
-                    <SquaresFour size={16} weight="bold" />
+                    <SquaresFour size={13} weight="bold" />
+                    <span>3 Cột</span>
                   </button>
                   <button
                     onClick={() => setGridColumns(4)}
-                    className={`p-1.5 rounded-lg transition-all ${gridColumns === 4 ? 'bg-white shadow-xs text-brand-blue' : 'text-slate-400 hover:text-text-main'}`}
-                    title="Chế độ xem 4 cột"
+                    className={`px-2 py-1 rounded-lg text-xs font-semibold transition-all duration-200 cursor-pointer flex items-center gap-1 ${
+                      gridColumns === 4
+                        ? 'bg-white shadow-xs text-brand-blue font-bold ring-1 ring-black/5'
+                        : 'text-text-muted hover:text-text-main'
+                    }`}
+                    title="Chế độ xem Lưới nhỏ (4 cột)"
                   >
-                    <GridFour size={16} weight="bold" />
+                    <GridFour size={13} weight="bold" />
+                    <span>4 Cột</span>
                   </button>
                 </div>
 
                 <button
                   onClick={() => setLightboxIndex(0)}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-brand-blue text-white shadow-volume-btn hover:bg-blue-700 transition-all active:scale-[0.98] cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-brand-blue text-white shadow-volume-btn hover:shadow-volume-btn-hover transition-all duration-300 ease-spring active:scale-95 cursor-pointer shrink-0"
                 >
-                  <Eye size={15} weight="bold" />
-                  <span>Trình chiếu toàn màn hình</span>
+                  <Eye size={14} weight="bold" />
+                  <span>Toàn màn hình</span>
                 </button>
               </div>
             )}
           </div>
 
           {/* Gallery Content Area */}
-          <div className="flex-1 overflow-y-auto pr-1 no-scrollbar">
+          <div className="flex-1 min-h-0 overflow-y-auto pr-1 no-scrollbar">
             {!deviceId ? (
               <div className="flex flex-col items-center justify-center h-80 text-center px-4">
                 <div className="w-16 h-16 rounded-3xl bg-surface-base ring-1 ring-black/[0.04] flex items-center justify-center text-slate-400 mb-3">
@@ -829,12 +909,12 @@ export default function ShrimpTrayAiImages() {
                 </p>
               </div>
             ) : isLoadingImages ? (
-              <div className={`grid grid-cols-1 sm:grid-cols-2 ${gridColumns === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4 py-2`}>
-                {[1, 2, 3, 4, 5, 6].map(idx => (
-                  <div key={idx} className="flex flex-col bg-surface-input rounded-2xl p-3 animate-pulse ring-1 ring-black/[0.04]">
-                    <div className="w-full aspect-[4/3] bg-slate-200/60 rounded-xl mb-3"></div>
-                    <div className="h-4 bg-slate-200/60 rounded w-2/3 mb-2"></div>
-                    <div className="h-3 bg-slate-200/60 rounded w-1/3"></div>
+              <div className={`grid ${imageGridClass} py-1`}>
+                {[1, 2, 3, 4].map(idx => (
+                  <div key={idx} className="flex flex-col bg-surface-base rounded-2xl p-3.5 animate-pulse ring-1 ring-black/[0.04]">
+                    <div className="w-full aspect-video bg-slate-200/70 rounded-xl mb-2.5"></div>
+                    <div className="h-4 bg-slate-200/70 rounded-lg w-2/3 mb-2"></div>
+                    <div className="h-3 bg-slate-200/60 rounded-lg w-1/3"></div>
                   </div>
                 ))}
               </div>
@@ -861,24 +941,79 @@ export default function ShrimpTrayAiImages() {
                 </p>
               </div>
             ) : (
-              <div className={`grid grid-cols-1 sm:grid-cols-2 ${gridColumns === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4 py-1`}>
+              <div className="flex flex-col gap-3 py-1">
+                {/* Banner cảnh báo phát hiện lệch Storage Account (Nguyên nhân lỗi 403) */}
+                {detectedAccountMismatch && (
+                  <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ring-1 ring-amber-500/15 shadow-xs">
+                    <div className="flex items-start gap-2.5">
+                      <WarningCircle size={20} weight="fill" className="text-amber-600 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-bold text-amber-900">Phát hiện nguyên nhân lỗi xác thực 403 (Lệch Storage Account): </span>
+                        <div className="mt-1 text-[11.5px] text-amber-800 leading-relaxed">
+                          Ảnh AI lưu tại tài khoản <code className="font-mono font-bold text-amber-900 bg-amber-200/70 px-1.5 py-0.5 rounded ring-1 ring-amber-400/30">{detectedAccountMismatch.urlAccount}</code> (DEV), nhưng khóa ký hiện tại đang dùng cho tài khoản <code className="font-mono font-bold text-amber-900 bg-amber-200/70 px-1.5 py-0.5 rounded ring-1 ring-amber-400/30">{detectedAccountMismatch.keyAccount}</code> (STAGING).
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setIsFilterExpanded(true);
+                        setTimeout(() => {
+                          const input = document.querySelector('input[placeholder*="Dán ConnectionString"]') as HTMLInputElement;
+                          if (input) input.focus();
+                        }, 200);
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shrink-0 transition-all cursor-pointer shadow-xs active:scale-95 text-center"
+                    >
+                      Đổi khóa cho {detectedAccountMismatch.urlAccount}
+                    </button>
+                  </div>
+                )}
+
+                <div className={`grid ${imageGridClass}`}>
                 {imageUrls.map((url, index) => {
                   const hasError = failedImageUrls.has(url);
+                  const mismatch = checkStorageAccountMismatch(url, sasToken);
                   const signedUrl = appendSasToken(url, sasToken);
                   const fileName = url.split('/').pop() || `image_${index + 1}.jpg`;
 
                   return (
                     <div
                       key={url || index}
-                      className="group bg-surface-base rounded-2xl p-3 ring-1 ring-black/[0.05] hover:bg-white hover:shadow-volume-panel hover:ring-brand-blue/30 transition-all duration-300 ease-out flex flex-col"
+                      className="group bg-surface-base hover:bg-white rounded-2xl p-3.5 ring-1 ring-black/[0.04] hover:ring-brand-blue/30 shadow-sm hover:shadow-volume-panel transition-all duration-500 ease-spring flex flex-col cursor-pointer"
+                      onClick={() => {
+                        setLightboxIndex(index);
+                        setLightboxZoom(1);
+                        setLightboxRotation(0);
+                      }}
                     >
-                      {/* Image Container Frame */}
-                      <div className="relative w-full aspect-[4/3] bg-slate-900 rounded-xl overflow-hidden mb-2.5 ring-1 ring-black/10 flex items-center justify-center">
+                      {/* Image Container Frame: Tỉ lệ chuẩn 16:9 (aspect-video) khớp chính xác hình dạng ảnh camera */}
+                      <div className="relative w-full aspect-video bg-slate-950 rounded-xl overflow-hidden mb-2.5 ring-1 ring-black/10 shadow-inner flex items-center justify-center">
                         {hasError ? (
-                          <div className="flex flex-col items-center justify-center text-center p-3 text-white/80">
-                            <WarningCircle size={26} weight="fill" className="text-amber-400 mb-1" />
-                            <span className="text-[11px] font-bold">Lỗi tải ảnh</span>
-                            <span className="text-[9px] text-white/50 mt-0.5">Container private / Cần khóa SAS</span>
+                          <div className="flex flex-col items-center justify-center text-center p-3 text-white/90">
+                            <WarningCircle size={28} weight="fill" className="text-amber-400 mb-1" />
+                            <span className="text-xs font-bold text-amber-200">
+                              {mismatch.isMismatch ? 'Lỗi xác thực 403 (Lệch tài khoản)' : 'Lỗi tải ảnh'}
+                            </span>
+                            <span className="text-[10px] text-white/65 mt-0.5 max-w-[190px] leading-tight">
+                              {mismatch.isMismatch ? (
+                                <>Ảnh: <code className="text-amber-300 font-mono font-bold">{mismatch.urlAccount}</code> • Cần khóa Dev</>
+                              ) : (
+                                'Container private / Cần khóa SAS'
+                              )}
+                            </span>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setIsFilterExpanded(true);
+                                setTimeout(() => {
+                                  const sasInput = document.querySelector('input[placeholder*="Dán ConnectionString"]') as HTMLInputElement;
+                                  if (sasInput) sasInput.focus();
+                                }, 250);
+                              }}
+                              className="mt-2 px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-[10px] font-semibold text-white transition-all cursor-pointer shadow-xs active:scale-95"
+                            >
+                              {mismatch.isMismatch ? `Nhập khóa ${mismatch.urlAccount}` : 'Nhập khóa SAS'}
+                            </button>
                           </div>
                         ) : (
                           <img
@@ -888,67 +1023,60 @@ export default function ShrimpTrayAiImages() {
                             onError={() => {
                               setFailedImageUrls(prev => new Set(prev).add(url));
                             }}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out cursor-pointer"
-                            onClick={() => {
-                              setLightboxIndex(index);
-                              setLightboxZoom(1);
-                              setLightboxRotation(0);
-                            }}
+                            className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-spring cursor-pointer"
                           />
                         )}
 
                         {/* Top Badges */}
-                        <div className="absolute top-2 left-2 z-10">
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-black/60 backdrop-blur-md text-white ring-1 ring-white/20">
+                        <div className="absolute top-2.5 left-2.5 z-10">
+                          <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-black/70 backdrop-blur-md text-white ring-1 ring-white/20 shadow-xs">
                             #{index + 1}
                           </span>
                         </div>
 
-                        <div className="absolute top-2 right-2 z-10">
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/80 backdrop-blur-md text-white flex items-center gap-1">
-                            <Sparkle size={10} weight="fill" />
+                        <div className="absolute top-2.5 right-2.5 z-10">
+                          <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-500/90 backdrop-blur-md text-white flex items-center gap-1 shadow-xs ring-1 ring-white/20">
+                            <Sparkle size={11} weight="fill" />
                             AI Processed
                           </span>
                         </div>
 
-                        {/* Hover Overlay Button */}
+                        {/* Center Hover Overlay Pill */}
                         {!hasError && (
-                          <div
-                            onClick={() => {
-                              setLightboxIndex(index);
-                              setLightboxZoom(1);
-                              setLightboxRotation(0);
-                            }}
-                            className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center cursor-pointer z-10"
-                          >
-                            <div className="w-10 h-10 rounded-full bg-white text-text-main flex items-center justify-center shadow-lg transform scale-75 group-hover:scale-100 transition-transform duration-300">
-                              <Eye size={20} weight="bold" />
+                          <div className="absolute inset-0 bg-black/30 backdrop-blur-[1.5px] opacity-0 group-hover:opacity-100 transition-opacity duration-300 ease-spring flex items-center justify-center cursor-pointer z-10">
+                            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/95 text-slate-900 font-bold text-xs shadow-volume-panel backdrop-blur-md scale-95 group-hover:scale-100 transition-transform duration-300 ease-spring ring-1 ring-black/5">
+                              <MagnifyingGlassPlus size={15} weight="bold" className="text-brand-blue" />
+                              <span>Phóng to toàn màn hình</span>
                             </div>
                           </div>
                         )}
                       </div>
 
-                      {/* Card Footer Info & Actions */}
-                      <div className="flex items-center justify-between mt-auto pt-1">
-                        <span className="text-[11px] font-mono font-medium text-slate-500 truncate max-w-[120px]" title={fileName}>
-                          {fileName}
-                        </span>
+                      {/* Card Bottom Meta Bar */}
+                      <div className="flex items-center justify-between pt-1 px-0.5">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="w-7 h-7 rounded-lg bg-white ring-1 ring-black/5 flex items-center justify-center text-slate-400 group-hover:text-brand-blue group-hover:ring-brand-blue/20 transition-all shrink-0">
+                            <Images size={15} weight="bold" />
+                          </div>
+                          <span className="text-xs font-mono font-medium text-text-muted truncate max-w-[180px] sm:max-w-xs group-hover:text-text-main transition-colors" title={fileName}>
+                            {fileName}
+                          </span>
+                        </div>
 
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                           <a
                             href={signedUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-brand-blue hover:bg-black/5 transition-colors"
-                            title="Mở ảnh gốc trong tab mới"
+                            className="p-2 rounded-xl text-slate-400 hover:text-brand-blue hover:bg-surface-input ring-1 ring-transparent hover:ring-black/5 transition-all duration-200 cursor-pointer"
+                            title="Mở ảnh trong tab mới"
                           >
                             <ArrowSquareOut size={16} weight="bold" />
                           </a>
-
                           <a
                             href={signedUrl}
-                            download={`mebieco-shrimp-ai-${index + 1}.jpg`}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-brand-blue hover:bg-black/5 transition-colors"
+                            download={fileName}
+                            className="p-2 rounded-xl text-slate-400 hover:text-brand-blue hover:bg-surface-input ring-1 ring-transparent hover:ring-black/5 transition-all duration-200 cursor-pointer"
                             title="Tải ảnh về máy"
                           >
                             <DownloadSimple size={16} weight="bold" />
@@ -959,7 +1087,8 @@ export default function ShrimpTrayAiImages() {
                   );
                 })}
               </div>
-            )}
+            </div>
+          )}
           </div>
         </div>
 

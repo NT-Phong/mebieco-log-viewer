@@ -127,34 +127,68 @@ function hmacSha256(keyBytes: number[], message: string): string {
   return btoa(binaryStr);
 }
 
+export interface AzureStorageConfig {
+  accountName?: string;
+  accountKey?: string;
+  endpointSuffix?: string;
+  connectionString?: string;
+}
+
+/**
+ * Phân tích cú pháp Azure Storage ConnectionString
+ */
+export function parseAzureConnectionString(connectionString: string): AzureStorageConfig {
+  const result: AzureStorageConfig = { connectionString };
+  if (!connectionString) return result;
+
+  const parts = connectionString.split(';');
+  for (const part of parts) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx > 0) {
+      const k = part.substring(0, eqIdx).trim().toLowerCase();
+      const v = part.substring(eqIdx + 1).trim();
+      if (k === 'accountname') result.accountName = v;
+      else if (k === 'accountkey') result.accountKey = v;
+      else if (k === 'endpointsuffix') result.endpointSuffix = v;
+    }
+  }
+  return result;
+}
+
 /**
  * Tự động tạo SAS Token cho Azure Blob URL bằng Account Access Key
  */
-function signBlobUrlWithAccountKey(blobUrl: string, accountKey: string): string {
+export function signBlobUrlWithAccountKey(blobUrl: string, accountKey: string, customAccountName?: string): string {
   try {
     const parsed = new URL(blobUrl);
-    const accountName = parsed.hostname.split('.')[0];
+    const accountName = customAccountName || parsed.hostname.split('.')[0];
     const pathParts = parsed.pathname.split('/').filter(Boolean);
     if (pathParts.length === 0) return blobUrl;
 
     const containerName = pathParts[0];
-    const blobName = pathParts.slice(1).join('/');
+    const blobPath = pathParts.slice(1).join('/');
 
     const sp = 'r';
-    const sv = '2020-10-02';
+    const sv = '2022-11-02';
     const sr = 'b';
     const spr = 'https';
 
-    // Thời gian hết hạn: 24h kể từ hiện tại
-    const now = new Date();
-    const expiryDate = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-    const se = expiryDate.toISOString().slice(0, 19) + 'Z';
+    // Cơ chế Deterministic Bucketed Timestamps (Cửa sổ 6 giờ, hiệu lực 48 giờ) theo chuẩn App
+    // Giữ nguyên chuỗi URL trong suốt 6 giờ giúp trình duyệt tận dụng 100% HTTP/Disk Cache, không tải lại ảnh
+    const BUCKET_MS = 6 * 60 * 60 * 1000;
+    const nowMs = Date.now();
+    const bucketStartMs = Math.floor(nowMs / BUCKET_MS) * BUCKET_MS;
+    const start = new Date(bucketStartMs - 15 * 60 * 1000);
+    const expiry = new Date(bucketStartMs + 48 * 60 * 60 * 1000);
+    const st = start.toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const se = expiry.toISOString().replace(/\.\d{3}Z$/, 'Z');
 
-    const canonicalizedResource = `/blob/${accountName}/${containerName}/${blobName}`;
+    const canonicalizedResource = `/blob/${accountName}/${containerName}/${blobPath}`;
 
+    // Cấu trúc 15 trường stringToSign chuẩn Service SAS cho Azure Storage API 2022-11-02
     const stringToSign = [
       sp,
-      '', // st
+      st,
       se,
       canonicalizedResource,
       '', // si
@@ -179,10 +213,11 @@ function signBlobUrlWithAccountKey(blobUrl: string, accountKey: string): string 
 
     const query = new URLSearchParams({
       sv,
-      spr,
-      se,
       sr,
       sp,
+      st,
+      se,
+      spr,
       sig: signature
     }).toString();
 
@@ -194,33 +229,146 @@ function signBlobUrlWithAccountKey(blobUrl: string, accountKey: string): string 
 }
 
 /**
- * Tự động gắn SAS Token hoặc tự động ký HMAC từ Account Key vào Azure Blob URL
+ * Trích xuất tên tài khoản Storage (AccountName) từ Azure Blob URL
+ */
+export function getAccountNameFromBlobUrl(blobUrl?: string | null): string | null {
+  if (!blobUrl) return null;
+  try {
+    const parsed = new URL(blobUrl);
+    return parsed.hostname.split('.')[0] || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Trích xuất tên tài khoản Storage (AccountName) từ ConnectionString hoặc custom key
+ */
+export function getAccountNameFromKeyOrConn(keyOrConn?: string | null): string | null {
+  if (!keyOrConn) return null;
+  if (keyOrConn.includes('AccountName=')) {
+    const parsed = parseAzureConnectionString(keyOrConn);
+    return parsed.accountName || null;
+  }
+  return null;
+}
+
+/**
+ * Kiểm tra xem tài khoản trong URL ảnh có bị lệch với tài khoản trong cấu hình/khóa hay không
+ */
+export function checkStorageAccountMismatch(blobUrl?: string | null, customKey?: string | null): {
+  urlAccount: string | null;
+  keyAccount: string | null;
+  isMismatch: boolean;
+} {
+  const urlAccount = getAccountNameFromBlobUrl(blobUrl);
+  if (!urlAccount) {
+    return { urlAccount: null, keyAccount: null, isMismatch: false };
+  }
+
+  const devKey = (import.meta.env.VITE_AZURE_DEV_BLOB_SAS_TOKEN as string) ||
+                 (import.meta.env.VITE_AZURE_STORAGE_DEV_CONNECTION_STRING as string) || '';
+  const stgKey = (import.meta.env.VITE_AZURE_STG_BLOB_SAS_TOKEN as string) ||
+                 (import.meta.env.VITE_AZURE_STORAGE_STG_CONNECTION_STRING as string) ||
+                 (import.meta.env.VITE_AZURE_STORAGE_CONNECTION_STRING as string) ||
+                 (import.meta.env.VITE_AZURE_BLOB_SAS_TOKEN as string) || '';
+
+  // 1. Nếu URL thuộc shrimpiotdblobs và hệ thống đã có key DEV trong .env -> Khớp hoàn toàn
+  if (urlAccount.toLowerCase() === 'shrimpiotdblobs' && devKey) {
+    return { urlAccount, keyAccount: 'shrimpiotdblobs', isMismatch: false };
+  }
+
+  // 2. Nếu URL thuộc shrimpiotstgblobs và hệ thống có key STG -> Khớp hoàn toàn
+  if (urlAccount.toLowerCase() === 'shrimpiotstgblobs' && stgKey) {
+    return { urlAccount, keyAccount: 'shrimpiotstgblobs', isMismatch: false };
+  }
+
+  // 3. Nếu người dùng nhập customKey trên giao diện
+  if (customKey && customKey.trim()) {
+    const customAccount = getAccountNameFromKeyOrConn(customKey);
+    if (customAccount && customAccount.toLowerCase() !== urlAccount.toLowerCase()) {
+      return { urlAccount, keyAccount: customAccount, isMismatch: true };
+    }
+    return { urlAccount, keyAccount: urlAccount, isMismatch: false };
+  }
+
+  // 4. Nếu URL là DEV nhưng chưa có key DEV mà chỉ có key STG
+  const defaultEnvAccount = (import.meta.env.VITE_AZURE_STORAGE_ACCOUNT_NAME as string) || 'shrimpiotstgblobs';
+  return {
+    urlAccount,
+    keyAccount: defaultEnvAccount,
+    isMismatch: urlAccount.toLowerCase() !== defaultEnvAccount.toLowerCase()
+  };
+}
+
+/**
+ * Tự động gắn SAS Token hoặc tự động ký HMAC từ Account Key / Connection String vào Azure Blob URL
  * @param url URL gốc từ Azure Blob Storage (ví dụ: https://...blob.core.windows.net/.../after/...jpg)
- * @param customKey SAS Token hoặc Account Access Key
+ * @param customKey SAS Token, Account Access Key hoặc trọn bộ ConnectionString
  * @returns URL hoàn chỉnh có kèm SAS Token
  */
 export function appendSasToken(url?: string | null, customKey?: string): string {
   if (!url) return '';
   const cleanUrl = url.trim();
 
-  // Nếu URL đã có SAS token (chứa sig=) thì giữ nguyên
-  if (cleanUrl.includes('sig=') || cleanUrl.includes('&sig=') || cleanUrl.includes('?sig=')) {
+  // Nếu URL đã có SAS token (chứa sig= hoặc sv=) thì giữ nguyên
+  if (cleanUrl.includes('sig=') || cleanUrl.includes('&sig=') || cleanUrl.includes('?sig=') || cleanUrl.includes('sv=')) {
     return cleanUrl;
   }
 
-  // Lấy key từ tham số hoặc biến môi trường .env
-  const envKey = (import.meta.env.VITE_AZURE_BLOB_SAS_TOKEN as string) || '';
-  const key = (customKey && customKey.trim()) ? customKey.trim() : envKey.trim();
+  // Tự động kiểm tra tài khoản tương ứng với URL (Dev vs Stg)
+  const urlAccount = getAccountNameFromBlobUrl(cleanUrl);
+  const devKey = (import.meta.env.VITE_AZURE_DEV_BLOB_SAS_TOKEN as string) ||
+                 (import.meta.env.VITE_AZURE_STORAGE_DEV_CONNECTION_STRING as string) || '';
+  const stgKey = (import.meta.env.VITE_AZURE_STG_BLOB_SAS_TOKEN as string) ||
+                 (import.meta.env.VITE_AZURE_STORAGE_STG_CONNECTION_STRING as string) || '';
+  const envConnStr = (import.meta.env.VITE_AZURE_STORAGE_CONNECTION_STRING as string) || '';
+  const envSas = (import.meta.env.VITE_AZURE_BLOB_SAS_TOKEN as string) || '';
 
-  if (!key) return cleanUrl;
+  // Phân giải khóa ký thông minh:
+  let matchedKey = '';
 
-  // 1. Kiểm tra nếu key là Account Access Key (Base64 kết thúc bằng == hoặc = và không có dấu & hoặc sp=)
-  if (!key.includes('&') && !key.includes('sp=') && (key.endsWith('==') || key.endsWith('='))) {
-    return signBlobUrlWithAccountKey(cleanUrl, key);
+  // Nếu có customKey từ UI:
+  if (customKey && customKey.trim()) {
+    const customAcc = getAccountNameFromKeyOrConn(customKey);
+    // Nếu customKey ghi rõ là STG nhưng URL là DEV, và trong .env có devKey -> ưu tiên devKey cho URL DEV!
+    if (customAcc && urlAccount && customAcc.toLowerCase() !== urlAccount.toLowerCase() && urlAccount.toLowerCase() === 'shrimpiotdblobs' && devKey) {
+      matchedKey = devKey;
+    } else {
+      matchedKey = customKey.trim();
+    }
   }
 
-  // 2. Nếu key là chuỗi SAS Query String thông thường (sp=r&...)
-  const cleanSas = key.startsWith('?') ? key.slice(1) : key;
+  // Nếu chưa chọn được key từ customKey, tự động điều hướng theo urlAccount:
+  if (!matchedKey) {
+    if (urlAccount?.toLowerCase() === 'shrimpiotdblobs' && devKey) {
+      matchedKey = devKey;
+    } else if (urlAccount?.toLowerCase() === 'shrimpiotstgblobs' && (stgKey || envConnStr || envSas)) {
+      matchedKey = stgKey || envConnStr || envSas;
+    } else {
+      matchedKey = devKey || envConnStr || envSas;
+    }
+  }
+
+  const input = matchedKey.trim();
+  if (!input) return cleanUrl;
+
+  // 1. Kiểm tra nếu input là Azure ConnectionString (chứa AccountKey= hoặc DefaultEndpointsProtocol=)
+  if (input.includes('AccountKey=') || input.includes('DefaultEndpointsProtocol=')) {
+    const parsed = parseAzureConnectionString(input);
+    if (parsed.accountKey) {
+      return signBlobUrlWithAccountKey(cleanUrl, parsed.accountKey, parsed.accountName || urlAccount || undefined);
+    }
+  }
+
+  // 2. Kiểm tra nếu key là Account Access Key thuần (Base64 kết thúc bằng == hoặc = và không có dấu & hoặc sp=)
+  if (!input.includes('&') && !input.includes('sp=') && (input.endsWith('==') || input.endsWith('='))) {
+    const envAccountName = urlAccount || (import.meta.env.VITE_AZURE_STORAGE_ACCOUNT_NAME as string) || '';
+    return signBlobUrlWithAccountKey(cleanUrl, input, envAccountName || undefined);
+  }
+
+  // 3. Nếu key là chuỗi SAS Query String thông thường (sp=r&... hoặc ?sp=r&...)
+  const cleanSas = input.startsWith('?') ? input.slice(1) : input;
   const separator = cleanUrl.includes('?') ? '&' : '?';
 
   return `${cleanUrl}${separator}${cleanSas}`;

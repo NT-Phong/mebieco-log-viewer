@@ -464,15 +464,16 @@ export default function Logs() {
     );
 
     // Live pulse animation
-    gsap.to(".live-pulse", {
-      opacity: 0.3,
-      scale: 0.8,
-      duration: 0.8,
-      yoyo: true,
-      repeat: -1,
-      ease: "power1.inOut"
-    });
-
+    if (containerRef.current?.querySelector('.live-pulse')) {
+      gsap.to(".live-pulse", {
+        opacity: 0.3,
+        scale: 0.8,
+        duration: 0.8,
+        yoyo: true,
+        repeat: -1,
+        ease: "power1.inOut"
+      });
+    }
   }, { scope: containerRef });
 
   useGSAP(() => {

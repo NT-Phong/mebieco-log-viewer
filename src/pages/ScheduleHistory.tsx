@@ -440,15 +440,17 @@ export default function ScheduleHistory() {
       '-=0.6'
     );
 
-    // Live pulse animation for running/live status
-    gsap.to('.live-pulse', {
-      opacity: 0.3,
-      scale: 0.8,
-      duration: 0.8,
-      yoyo: true,
-      repeat: -1,
-      ease: 'power1.inOut'
-    });
+    // Live pulse animation for running/live status (chỉ chạy khi element tồn tại)
+    if (containerRef.current?.querySelector('.live-pulse')) {
+      gsap.to('.live-pulse', {
+        opacity: 0.3,
+        scale: 0.8,
+        duration: 0.8,
+        yoyo: true,
+        repeat: -1,
+        ease: 'power1.inOut'
+      });
+    }
   }, { scope: containerRef });
 
   // Filter items in memory by keyword, status, scheduleType

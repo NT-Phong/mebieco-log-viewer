@@ -62,7 +62,7 @@ export default function Dropdown({
 
       {/* Dropdown Menu */}
       <div 
-        className={`absolute z-[100] mt-1.5 min-w-[200px] w-max bg-white rounded-xl shadow-volume-panel ring-1 ring-black/[0.08] p-1.5 transition-all duration-200 origin-top
+        className={`absolute z-[100] mt-1.5 min-w-full w-max max-w-[320px] bg-white rounded-2xl shadow-[0_20px_40px_-12px_rgba(0,0,0,0.14),0_0_1px_1px_rgba(0,0,0,0.06)] ring-1 ring-black/[0.08] p-1.5 transition-all duration-200 origin-top
           ${dropdownAlign === 'right' ? 'right-0' : 'left-0'}
           ${isOpen ? 'opacity-100 scale-100 translate-y-0 visible' : 'opacity-0 scale-95 -translate-y-2 invisible pointer-events-none'}
         `}
@@ -75,8 +75,8 @@ export default function Dropdown({
                 onChange(opt.value);
                 setIsOpen(false);
               }}
-              className={`group flex items-center justify-between w-full text-left px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 cursor-pointer
-                ${value === opt.value ? 'bg-brand-blue/10 text-brand-blue font-bold' : 'text-text-main hover:bg-black/5 hover:pl-4 hover:pr-2'}
+              className={`group flex items-center justify-between w-full text-left px-3.5 py-2 text-sm font-medium rounded-xl transition-all duration-200 cursor-pointer
+                ${value === opt.value ? 'bg-brand-blue/10 text-brand-blue font-bold' : 'text-text-main hover:bg-black/5 hover:text-brand-blue'}
               `}
             >
               <span className="truncate">{opt.label}</span>

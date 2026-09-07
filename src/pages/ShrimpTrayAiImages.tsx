@@ -3,18 +3,14 @@ import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import { useSessionStorage } from '../hooks/useSessionStorage';
 import { shrimpTrayApi } from '../api/shrimpTrayApi';
-import { scheduleApi } from '../api/scheduleApi';
 import { getMyZones } from '../api/zoneApi';
 import { telemetryApi } from '../api/telemetryApi';
 import { deviceApi } from '../api/deviceApi';
-import type { DeviceScheduleHistoryItem } from '../types/schedule';
-import {
-  getScheduleStatusInfo,
-  translateDeviceAction,
-  formatDurationSeconds,
-  formatSlotIndex,
-  getEffectiveRunSeconds
-} from '../lib/scheduleHelpers';
+import type {
+  ShrimpTrayAiOccurrenceItem,
+  ShrimpTrayAiImageItem,
+  GetShrimpTrayAiImagesParams
+} from '../types/shrimpTray';
 import { appendSasToken, checkStorageAccountMismatch } from '../lib/blobHelpers';
 import Dropdown from '../components/ui/Dropdown';
 import DeviceCombobox, { type DeviceOption } from '../components/ui/DeviceCombobox';
@@ -47,7 +43,11 @@ import {
   SquaresFour,
   GridFour,
   Columns,
-  Rows
+  Rows,
+  Copy,
+  Check,
+  Lightning,
+  Hash
 } from '@phosphor-icons/react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
@@ -59,20 +59,35 @@ export default function ShrimpTrayAiImages() {
   const containerRef = useRef<HTMLDivElement>(null);
   const { showToast } = useToast();
 
-  // Helper lấy ngày hôm nay format YYYY-MM-DD
-  const getTodayString = () => {
-    const d = new Date();
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+
+  // Helper định dạng ngày giờ hiển thị DD/MM/YYYY HH:mm:ss
+  const formatCapturedAt = (isoString?: string) => {
+    if (!isoString) return '--:--:--';
+    try {
+      const date = new Date(isoString);
+      if (isNaN(date.getTime())) return isoString;
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const hours = pad(date.getHours());
+      const minutes = pad(date.getMinutes());
+      const seconds = pad(date.getSeconds());
+      const day = pad(date.getDate());
+      const month = pad(date.getMonth() + 1);
+      const year = date.getFullYear();
+      return `${hours}:${minutes}:${seconds} ${day}/${month}/${year}`;
+    } catch {
+      return isoString;
+    }
   };
 
   // -- Bộ lọc chính (Primary Filters) --
   const [deviceId, setDeviceId] = useSessionStorage('st_deviceId', searchParams.get('deviceId') || '');
   const [zoneFilter, setZoneFilter] = useSessionStorage('st_zoneFilter', searchParams.get('zone') || '');
   const [hubFilter, setHubFilter] = useSessionStorage('st_hubFilter', searchParams.get('hub') || '');
-  const [selectedDate, setSelectedDate] = useSessionStorage('st_date', searchParams.get('date') || getTodayString());
+
+  // Chế độ xem: Dynamic (Mới nhất) vs Lọc ngày
+  const [isDynamicMode, setIsDynamicMode] = useSessionStorage<boolean>('st_isDynamic', searchParams.get('dynamic') !== 'false');
+  const [selectedDate, setSelectedDate] = useSessionStorage('st_date', searchParams.get('date') || '');
+
   const envSasOrKey =
     (import.meta.env.VITE_AZURE_STORAGE_CONNECTION_STRING as string) ||
     (import.meta.env.VITE_AZURE_BLOB_SAS_TOKEN as string) ||
@@ -80,6 +95,7 @@ export default function ShrimpTrayAiImages() {
 
   const [sasToken, setSasToken] = useSessionStorage('st_sasToken', envSasOrKey);
   const [runSearchKeyword, setRunSearchKeyword] = useState('');
+  const [copiedDocId, setCopiedDocId] = useState<string | null>(null);
 
   // Tự động đồng bộ từ .env nếu session storage đang rỗng mà .env có giá trị
   useEffect(() => {
@@ -108,15 +124,20 @@ export default function ShrimpTrayAiImages() {
   const [isFetchingHubs, setIsFetchingHubs] = useState(false);
   const [isFetchingDevices, setIsFetchingDevices] = useState(false);
 
-  // -- Dữ liệu lần chạy lịch trình (Schedule Runs) --
-  const [scheduleItems, setScheduleItems] = useState<DeviceScheduleHistoryItem[]>([]);
-  const [selectedRun, setSelectedRun] = useState<DeviceScheduleHistoryItem | null>(null);
-  const [isLoadingRuns, setIsLoadingRuns] = useState(false);
+  // -- Dữ liệu đợt chạy & ảnh AI (Mô hình mới từ BE) --
+  const [occurrences, setOccurrences] = useState<ShrimpTrayAiOccurrenceItem[]>([]);
+  const [selectedOccurrence, setSelectedOccurrence] = useState<ShrimpTrayAiOccurrenceItem | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
 
-  // -- Dữ liệu ảnh AI (AI Images) --
-  const [imageUrls, setImageUrls] = useState<string[]>([]);
-  const [isLoadingImages, setIsLoadingImages] = useState(false);
-  const [imageFetchError, setImageFetchError] = useState<string | null>(null);
+  // -- Phân trang (Pagination State) --
+  const [pageNumber, setPageNumber] = useState<number>(1);
+  const [paginationInfo, setPaginationInfo] = useState({
+    totalCount: 0,
+    totalPages: 1,
+    hasPreviousPage: false,
+    hasNextPage: false
+  });
 
   // -- Lightbox Modal State --
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -132,17 +153,22 @@ export default function ShrimpTrayAiImages() {
     if (deviceId) params.set('deviceId', deviceId);
     if (zoneFilter) params.set('zone', zoneFilter);
     if (hubFilter) params.set('hub', hubFilter);
-    if (selectedDate) params.set('date', selectedDate);
+    if (!isDynamicMode && selectedDate) {
+      params.set('date', selectedDate);
+      params.set('dynamic', 'false');
+    } else {
+      params.set('dynamic', 'true');
+    }
     setSearchParams(params, { replace: true });
-  }, [deviceId, zoneFilter, hubFilter, selectedDate, setSearchParams]);
+  }, [deviceId, zoneFilter, hubFilter, selectedDate, isDynamicMode, setSearchParams]);
 
-  // Phím tắt: '/' để tìm kiếm lần chạy, 'Escape' để đóng Lightbox/Filter
+  // Phím tắt: '/' để tìm kiếm đợt chạy, 'Escape' để đóng Lightbox/Filter
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === '/') {
         if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') return;
         e.preventDefault();
-        const searchInput = document.querySelector('input[placeholder*="Tìm lần chạy"]') as HTMLInputElement;
+        const searchInput = document.querySelector('input[placeholder*="Tìm đợt chạy"]') as HTMLInputElement;
         if (searchInput) {
           setTimeout(() => searchInput.focus(), 80);
         }
@@ -256,93 +282,96 @@ export default function ShrimpTrayAiImages() {
     return () => { isMounted = false; };
   }, [hubFilter, zoneFilter]);
 
-  // 4. Tải lịch sử lần chạy lịch trình của thiết bị trong ngày
-  const fetchScheduleRuns = useCallback(async () => {
+  // 4. Gọi API Dynamic / Date-Filter lấy danh sách đợt chạy kèm ảnh AI
+  const fetchAiOccurrences = useCallback(async (targetPage = pageNumber) => {
     if (!deviceId) {
-      setScheduleItems([]);
-      setSelectedRun(null);
-      return;
-    }
-
-    setIsLoadingRuns(true);
-    try {
-      const pageResult = await scheduleApi.getScheduleHistory(deviceId, {
-        fromDate: selectedDate,
-        toDate: selectedDate,
-        includeDeleted: false,
-        page: 1,
-        pageSize: 100
+      setOccurrences([]);
+      setSelectedOccurrence(null);
+      setPaginationInfo({
+        totalCount: 0,
+        totalPages: 1,
+        hasPreviousPage: false,
+        hasNextPage: false
       });
-
-      const items = pageResult?.items || [];
-      items.sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
-      setScheduleItems(items);
-
-      if (items.length > 0) {
-        setSelectedRun(prev => {
-          if (!prev) return items[0];
-          const exists = items.find(it => it.scheduleTimeId === prev.scheduleTimeId && it.occurrenceDate === prev.occurrenceDate);
-          return exists || items[0];
-        });
-      } else {
-        setSelectedRun(null);
-      }
-    } catch (err: any) {
-      console.error('Lỗi khi tải lần chạy lịch trình:', err);
-      showToast('Không thể tải lần chạy lịch trình: ' + (err.message || 'Lỗi kết nối'), 'error');
-      setScheduleItems([]);
-      setSelectedRun(null);
-    } finally {
-      setIsLoadingRuns(false);
-    }
-  }, [deviceId, selectedDate, showToast]);
-
-  useEffect(() => {
-    fetchScheduleRuns();
-  }, [fetchScheduleRuns]);
-
-  // 5. Tải ảnh AI khi selectedRun thay đổi
-  useEffect(() => {
-    if (!deviceId || !selectedRun || !selectedRun.scheduleTimeId) {
-      setImageUrls([]);
-      setImageFetchError(null);
       return;
     }
 
-    const occurrenceDate = selectedRun.occurrenceDate || selectedDate;
-    if (!occurrenceDate) return;
-
-    let isMounted = true;
-    setIsLoadingImages(true);
-    setImageFetchError(null);
+    setIsLoading(true);
+    setApiError(null);
     setFailedImageUrls(new Set());
 
-    shrimpTrayApi.getAiImages(deviceId, {
-      scheduleTimeId: selectedRun.scheduleTimeId,
-      occurrenceDate
-    })
-      .then(urls => {
-        if (isMounted) {
-          setImageUrls(urls || []);
-        }
-      })
-      .catch(err => {
-        if (isMounted) {
-          console.warn('Lỗi khi tải ảnh AI:', err);
-          setImageFetchError(err?.message || 'Không thể tải danh sách ảnh AI');
-          setImageUrls([]);
-        }
-      })
-      .finally(() => {
-        if (isMounted) {
-          setIsLoadingImages(false);
-        }
-      });
+    try {
+      const params: GetShrimpTrayAiImagesParams = {
+        page: targetPage,
+        pageSize: 20
+      };
 
-    return () => {
-      isMounted = false;
-    };
-  }, [deviceId, selectedRun, selectedDate]);
+      // Nếu không ở chế độ Dynamic và có chọn ngày -> truyền cả fromDate và toDate
+      if (!isDynamicMode && selectedDate) {
+        params.fromDate = selectedDate;
+        params.toDate = selectedDate;
+      }
+
+      const res = await shrimpTrayApi.getAiImages(deviceId, params);
+      const items = res.items || [];
+
+      setOccurrences(items);
+      setPaginationInfo({
+        totalCount: res.totalCount,
+        totalPages: res.totalPages,
+        hasPreviousPage: res.hasPreviousPage,
+        hasNextPage: res.hasNextPage
+      });
+      setPageNumber(res.pageNumber);
+
+      // Tự động giữ selection nếu item cũ vẫn tồn tại trong trang mới, ngược lại chọn item đầu tiên
+      if (items.length > 0) {
+        setSelectedOccurrence(prev => {
+          if (!prev) return items[0];
+          const match = items.find(
+            it => it.scheduleTimeId === prev.scheduleTimeId && it.occurrenceDate === prev.occurrenceDate
+          );
+          return match || items[0];
+        });
+      } else {
+        setSelectedOccurrence(null);
+      }
+    } catch (err: any) {
+      console.error('Lỗi khi tải dữ liệu ảnh AI Nhá Tôm:', err);
+      setApiError(err?.message || 'Không thể tải danh sách ảnh AI');
+      setOccurrences([]);
+      setSelectedOccurrence(null);
+      showToast('Lỗi tải dữ liệu: ' + (err?.message || 'Lỗi kết nối'), 'error');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [deviceId, isDynamicMode, selectedDate, pageNumber, showToast]);
+
+  // Kích hoạt fetch khi deviceId, isDynamicMode, selectedDate thay đổi
+  useEffect(() => {
+    setPageNumber(1);
+    fetchAiOccurrences(1);
+  }, [deviceId, isDynamicMode, selectedDate]);
+
+  // Lấy danh sách ảnh của đợt chạy đang chọn, sắp xếp theo captureIndex 1 -> 2 -> 3
+  const currentImages = useMemo((): ShrimpTrayAiImageItem[] => {
+    if (!selectedOccurrence || !Array.isArray(selectedOccurrence.images)) {
+      return [];
+    }
+    return [...selectedOccurrence.images].sort((a, b) => (a.captureIndex || 0) - (b.captureIndex || 0));
+  }, [selectedOccurrence]);
+
+  // Lọc danh sách đợt chạy theo từ khóa tìm kiếm (slot, giờ, ngày, trạng thái)
+  const filteredOccurrences = useMemo(() => {
+    if (!runSearchKeyword.trim()) return occurrences;
+    const q = runSearchKeyword.toLowerCase().trim();
+    return occurrences.filter(item => {
+      const matchTime = `${item.startTime || ''} ${item.endTime || ''}`.toLowerCase().includes(q);
+      const matchDate = (item.occurrenceDate || '').toLowerCase().includes(q);
+      const matchStatus = (item.occurrencePublishStatus || '').toLowerCase().includes(q);
+      return matchTime || matchDate || matchStatus;
+    });
+  }, [occurrences, runSearchKeyword]);
 
   // Điều khiển phím bấm trong Lightbox
   useEffect(() => {
@@ -352,11 +381,11 @@ export default function ShrimpTrayAiImages() {
       if (e.key === 'Escape') {
         setLightboxIndex(null);
       } else if (e.key === 'ArrowLeft') {
-        setLightboxIndex(prev => (prev !== null && prev > 0 ? prev - 1 : imageUrls.length - 1));
+        setLightboxIndex(prev => (prev !== null && prev > 0 ? prev - 1 : currentImages.length - 1));
         setLightboxZoom(1);
         setLightboxRotation(0);
       } else if (e.key === 'ArrowRight') {
-        setLightboxIndex(prev => (prev !== null && prev < imageUrls.length - 1 ? prev + 1 : 0));
+        setLightboxIndex(prev => (prev !== null && prev < currentImages.length - 1 ? prev + 1 : 0));
         setLightboxZoom(1);
         setLightboxRotation(0);
       } else if (e.key === '+' || e.key === '=') {
@@ -368,19 +397,16 @@ export default function ShrimpTrayAiImages() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [lightboxIndex, imageUrls.length]);
+  }, [lightboxIndex, currentImages.length]);
 
-  // Lọc lần chạy theo từ khóa tìm kiếm
-  const filteredScheduleRuns = useMemo(() => {
-    if (!runSearchKeyword.trim()) return scheduleItems;
-    const q = runSearchKeyword.toLowerCase().trim();
-    return scheduleItems.filter(item => {
-      const matchSlot = formatSlotIndex(item.scheduleIotIndex).toLowerCase().includes(q);
-      const matchTime = `${item.startTime || ''} ${item.endTime || ''}`.toLowerCase().includes(q);
-      const matchAction = (translateDeviceAction(item.iotActionCode || item.deviceAction)).toLowerCase().includes(q);
-      return matchSlot || matchTime || matchAction;
-    });
-  }, [scheduleItems, runSearchKeyword]);
+  // Sao chép Document ID
+  const handleCopyDocId = (docId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    navigator.clipboard.writeText(docId);
+    setCopiedDocId(docId);
+    showToast('Đã sao chép mã tài liệu', 'info');
+    setTimeout(() => setCopiedDocId(null), 2000);
+  };
 
   // Thông tin thiết bị đang chọn
   const currentDevice = useMemo(() => {
@@ -389,13 +415,13 @@ export default function ShrimpTrayAiImages() {
 
   // Thống kê nhanh
   const stats = useMemo(() => {
-    const totalRuns = scheduleItems.length;
-    const finishedRuns = scheduleItems.filter(it => it.occurrencePublishStatus === 'Finished' || it.occurrencePublishStatus === 'Synced').length;
-    const currentRunImages = imageUrls.length;
+    const totalRuns = paginationInfo.totalCount || occurrences.length;
+    const syncedRuns = occurrences.filter(it => it.occurrencePublishStatus === 'Synced').length;
+    const currentRunImages = currentImages.length;
     const isSasConfigured = Boolean(sasToken && sasToken.trim().length > 0);
 
-    return { totalRuns, finishedRuns, currentRunImages, isSasConfigured };
-  }, [scheduleItems, imageUrls, sasToken]);
+    return { totalRuns, syncedRuns, currentRunImages, isSasConfigured };
+  }, [paginationInfo.totalCount, occurrences, currentImages.length, sasToken]);
 
   // Lớp CSS lưới hiển thị ảnh AI thích ứng linh hoạt
   const imageGridClass = useMemo(() => {
@@ -407,35 +433,72 @@ export default function ShrimpTrayAiImages() {
 
   // Kiểm tra xem có ảnh nào bị lệch giữa URL Azure Storage và khóa ký trong cấu hình không
   const detectedAccountMismatch = useMemo(() => {
-    if (imageUrls.length === 0) return null;
-    for (const url of imageUrls) {
-      const res = checkStorageAccountMismatch(url, sasToken);
-      if (res.isMismatch) return res;
+    if (currentImages.length === 0) return null;
+    for (const img of currentImages) {
+      if (img.processedImageUrl) {
+        const res = checkStorageAccountMismatch(img.processedImageUrl, sasToken);
+        if (res.isMismatch) return res;
+      }
     }
     return null;
-  }, [imageUrls, sasToken]);
+  }, [currentImages, sasToken]);
 
   // Đếm số lượng bộ lọc đang kích hoạt
-  const activeFilterCount = (zoneFilter ? 1 : 0) + (hubFilter ? 1 : 0) + (deviceId ? 1 : 0) + (selectedDate !== getTodayString() ? 1 : 0) + (sasToken ? 1 : 0);
+  const activeFilterCount =
+    (zoneFilter ? 1 : 0) +
+    (hubFilter ? 1 : 0) +
+    (deviceId ? 1 : 0) +
+    (!isDynamicMode && selectedDate ? 1 : 0) +
+    (sasToken ? 1 : 0);
 
   const clearAllFilters = () => {
     setZoneFilter('');
     setHubFilter('');
     setDeviceId('');
     setDevices([]);
-    setSelectedDate(getTodayString());
+    setIsDynamicMode(true);
+    setSelectedDate('');
     setRunSearchKeyword('');
-    setImageUrls([]);
-    setScheduleItems([]);
-    setSelectedRun(null);
+    setOccurrences([]);
+    setSelectedOccurrence(null);
+  };
+
+  // Helper hiển thị badge trạng thái đợt chạy
+  const getPublishStatusBadge = (status?: string) => {
+    switch (status) {
+      case 'Synced':
+        return {
+          label: 'Đã đồng bộ',
+          badgeClass: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80',
+          dotColorClass: 'bg-emerald-500'
+        };
+      case 'Finished':
+        return {
+          label: 'Hoàn thành',
+          badgeClass: 'bg-blue-50 text-blue-700 ring-1 ring-blue-200/80',
+          dotColorClass: 'bg-blue-500'
+        };
+      case 'Failed':
+        return {
+          label: 'Thất bại',
+          badgeClass: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200/80',
+          dotColorClass: 'bg-rose-500'
+        };
+      default:
+        return {
+          label: status || 'Chờ xử lý',
+          badgeClass: 'bg-slate-100 text-slate-700 ring-1 ring-slate-200',
+          dotColorClass: 'bg-slate-400'
+        };
+    }
   };
 
   return (
     <div ref={containerRef} className="w-full flex flex-col h-full min-h-0 gap-3.5 sm:gap-4 relative z-10 lg:overflow-hidden overflow-y-auto selection:bg-brand-blue/20">
 
-      {/* 1. Premium Unified Filter HUD (Soft Structuralism Design System) */}
+      {/* 1. Unified Filter HUD (Soft Structuralism Design System) */}
       <div className="reveal-header bg-surface-panel rounded-[2rem] shadow-volume-panel ring-1 ring-black/[0.04] p-4 px-5 shrink-0 z-20 relative flex flex-col transition-all duration-500 ease-spring">
-        {/* Top Row (Always Visible) */}
+        {/* Top Row */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 md:gap-3 flex-1 min-w-0">
             {/* Filter Label Badge */}
@@ -469,7 +532,7 @@ export default function ShrimpTrayAiImages() {
             </div>
 
             {/* 2. Tủ / Hub */}
-            <div className="w-full sm:w-auto sm:min-w-[240px] lg:min-w-[280px] shrink-0">
+            <div className="w-full sm:w-auto sm:min-w-[220px] lg:min-w-[250px] shrink-0">
               <DeviceCombobox
                 label="Tủ:"
                 options={hubs}
@@ -495,7 +558,7 @@ export default function ShrimpTrayAiImages() {
             </div>
 
             {/* 3. Thiết Bị Nhá Tôm */}
-            <div className="flex-1 min-w-[200px] max-w-sm">
+            <div className="flex-1 min-w-[190px] max-w-sm">
               <DeviceCombobox
                 label="Nhá Tôm:"
                 options={devices}
@@ -520,13 +583,56 @@ export default function ShrimpTrayAiImages() {
               />
             </div>
 
-            {/* 4. Ngày Lịch Trình */}
-            <div className="w-36 bg-surface-base border border-black/[0.04] rounded-xl px-3 py-1.5 flex items-center shadow-input-inner hover:bg-white transition-all duration-300">
-              <DateTimePicker
-                value={selectedDate}
-                onChange={(val) => setSelectedDate(val ? val.slice(0, 10) : getTodayString())}
-                placeholder="Chọn ngày"
-              />
+            {/* 4. Bộ Lọc Chế Độ: Dynamic (Mới Nhất) vs Chọn Ngày */}
+            <div className="flex items-center gap-1.5 bg-surface-base border border-black/[0.04] rounded-xl p-1 shadow-input-inner">
+              {/* Nút Mới nhất (Dynamic) */}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsDynamicMode(true);
+                  setSelectedDate('');
+                }}
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all duration-200 cursor-pointer ${
+                  isDynamicMode
+                    ? 'bg-brand-blue text-white shadow-xs font-bold'
+                    : 'text-text-muted hover:text-text-main'
+                }`}
+                title="Tải 20 đợt chạy AI mới nhất mà không cần chọn ngày"
+              >
+                <Lightning size={13} weight={isDynamicMode ? 'fill' : 'bold'} />
+                <span>Mới nhất</span>
+              </button>
+
+              {/* Ô chọn ngày */}
+              <div className="w-32 sm:w-36">
+                <DateTimePicker
+                  value={selectedDate}
+                  onChange={(val) => {
+                    if (val) {
+                      setSelectedDate(val.slice(0, 10));
+                      setIsDynamicMode(false);
+                    } else {
+                      setSelectedDate('');
+                      setIsDynamicMode(true);
+                    }
+                  }}
+                  placeholder="Chọn ngày..."
+                />
+              </div>
+
+              {!isDynamicMode && selectedDate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsDynamicMode(true);
+                    setSelectedDate('');
+                  }}
+                  className="p-1 rounded-md text-text-muted hover:text-rose-500 hover:bg-rose-50 transition-colors"
+                  title="Quay lại chế độ xem mới nhất"
+                >
+                  <X size={12} weight="bold" />
+                </button>
+              )}
             </div>
           </div>
 
@@ -556,17 +662,17 @@ export default function ShrimpTrayAiImages() {
 
             <button
               onClick={() => {
-                fetchScheduleRuns();
-                showToast('Đã làm mới dữ liệu lịch trình & ảnh AI', 'info');
+                fetchAiOccurrences(pageNumber);
+                showToast('Đang làm mới ảnh AI...', 'info');
               }}
-              disabled={isLoadingRuns || isLoadingImages}
+              disabled={isLoading}
               className="flex items-center justify-center w-9 h-9 md:w-10 md:h-10 bg-surface-base text-text-muted rounded-xl border border-black/[0.04] hover:text-brand-blue hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 active:scale-95 active:translate-y-0 transition-all duration-300 group cursor-pointer"
               title="Làm mới dữ liệu"
             >
               <ArrowsClockwise
                 size={16}
                 weight="bold"
-                className={`group-hover:rotate-180 transition-transform duration-500 ${isLoadingRuns || isLoadingImages ? 'animate-spin text-brand-blue' : ''}`}
+                className={`group-hover:rotate-180 transition-transform duration-500 ${isLoading ? 'animate-spin text-brand-blue' : ''}`}
               />
             </button>
           </div>
@@ -632,16 +738,21 @@ export default function ShrimpTrayAiImages() {
         </div>
       </div>
 
-      {/* 3. Streamlined Quick Stats Row (Dòng tinh gọn Soft Structuralism) */}
+      {/* 2. Quick Stats Row */}
       <div className="reveal-stats bg-surface-panel rounded-2xl p-2.5 px-4 shadow-volume-panel ring-1 ring-black/[0.04] shrink-0 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-3 sm:gap-6 divide-x divide-black/[0.06]">
-          {/* 1. Tổng lần chạy */}
+          {/* 1. Tổng đợt chạy */}
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded-lg bg-blue-50 text-brand-blue ring-1 ring-blue-200/60 flex items-center justify-center shrink-0">
               <Clock size={14} weight="bold" />
             </div>
-            <span className="text-[11px] text-text-muted">Lần chạy hôm nay:</span>
+            <span className="text-[11px] text-text-muted">Tổng đợt chạy:</span>
             <span className="text-xs font-bold font-mono text-text-main">{stats.totalRuns}</span>
+            {isDynamicMode ? (
+              <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-brand-blue/10 text-brand-blue">Mới nhất</span>
+            ) : (
+              <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-amber-50 text-amber-700">{selectedDate}</span>
+            )}
           </div>
 
           {/* 2. Đã đồng bộ */}
@@ -650,7 +761,7 @@ export default function ShrimpTrayAiImages() {
               <CheckCircle size={14} weight="bold" />
             </div>
             <span className="text-[11px] text-text-muted">Đã đồng bộ:</span>
-            <span className="text-xs font-bold font-mono text-emerald-600">{stats.finishedRuns}</span>
+            <span className="text-xs font-bold font-mono text-emerald-600">{stats.syncedRuns}</span>
           </div>
 
           {/* 3. Ảnh mẻ đang xem */}
@@ -658,7 +769,7 @@ export default function ShrimpTrayAiImages() {
             <div className="w-6 h-6 rounded-lg bg-purple-50 text-purple-600 ring-1 ring-purple-200/60 flex items-center justify-center shrink-0">
               <Images size={14} weight="bold" />
             </div>
-            <span className="text-[11px] text-text-muted">Ảnh mẻ đang xem:</span>
+            <span className="text-[11px] text-text-muted">Ảnh đợt đang xem:</span>
             <span className="text-xs font-bold font-mono text-purple-600">{stats.currentRunImages}</span>
           </div>
         </div>
@@ -678,33 +789,33 @@ export default function ShrimpTrayAiImages() {
         </div>
       </div>
 
-      {/* 4. Main Body Split Layout: Left = Schedule Runs Timeline, Right = AI Images Gallery */}
+      {/* 3. Main Split Body: Left = Occurrences Timeline, Right = AI Images Gallery */}
       <div className="reveal-body grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 flex-1 min-h-0">
 
-        {/* Left Column: Schedule Runs Timeline (4 cols on desktop) */}
+        {/* CỘT TRÁI: DANH SÁCH ĐỢT CHẠY LỊCH TRÌNH (4 CỘT) */}
         <div className="lg:col-span-4 flex flex-col bg-surface-panel rounded-[2rem] p-5 shadow-volume-panel ring-1 ring-black/[0.04] h-full min-h-0 overflow-hidden">
           <div className="flex flex-col pb-3.5 border-b border-black/[0.04] mb-3.5 gap-2.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Clock size={18} weight="bold" className="text-brand-blue" />
                 <h2 className="text-xs font-bold text-text-main uppercase tracking-wider">
-                  Lần Chạy Lịch Trình
+                  Đợt Chạy Lịch Trình
                 </h2>
               </div>
               <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-surface-base ring-1 ring-black/[0.05] text-slate-600">
-                {filteredScheduleRuns.length} / {scheduleItems.length}
+                {filteredOccurrences.length} / {occurrences.length}
               </span>
             </div>
 
-            {/* Quick search inside schedule runs */}
-            {scheduleItems.length > 0 && (
+            {/* Quick search */}
+            {occurrences.length > 0 && (
               <div className="relative w-full">
                 <MagnifyingGlass size={13} weight="bold" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                 <input
                   type="text"
                   value={runSearchKeyword}
                   onChange={(e) => setRunSearchKeyword(e.target.value)}
-                  placeholder="Tìm lần chạy, giờ, slot... (/)"
+                  placeholder="Tìm đợt chạy, giờ, ngày... (/)"
                   className="w-full h-8 pl-7 pr-6 rounded-lg bg-surface-input text-xs font-medium text-text-main shadow-input-inner placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-1 focus:ring-brand-blue/30 transition-all"
                 />
                 {runSearchKeyword && (
@@ -725,34 +836,51 @@ export default function ShrimpTrayAiImages() {
               <div className="flex flex-col items-center justify-center h-64 text-center px-4">
                 <Cpu size={36} weight="duotone" className="text-slate-300 mb-2" />
                 <p className="text-xs font-bold text-text-main">Chưa chọn thiết bị</p>
-                <p className="text-[11px] text-text-muted mt-1">Vui lòng chọn thiết bị Nhá Tôm ở bộ lọc phía trên để hiển thị lịch sử.</p>
+                <p className="text-[11px] text-text-muted mt-1">Vui lòng chọn thiết bị Nhá Tôm ở bộ lọc phía trên để hiển thị lịch sử ảnh AI.</p>
               </div>
-            ) : isLoadingRuns ? (
+            ) : isLoading ? (
               <div className="space-y-3 py-2">
                 {[1, 2, 3, 4].map(idx => (
                   <div key={idx} className="h-20 bg-surface-input rounded-2xl animate-pulse ring-1 ring-black/[0.04]"></div>
                 ))}
               </div>
-            ) : filteredScheduleRuns.length === 0 ? (
+            ) : filteredOccurrences.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-64 text-center px-4">
                 <CalendarBlank size={36} weight="duotone" className="text-slate-300 mb-2" />
-                <p className="text-xs font-bold text-text-main">Không tìm thấy lần chạy</p>
+                <p className="text-xs font-bold text-text-main">Không tìm thấy đợt chạy</p>
                 <p className="text-[11px] text-text-muted mt-1">
-                  Không có lần chạy lịch trình nào khớp với bộ lọc ngày <span className="font-semibold text-text-main">{selectedDate}</span>.
+                  {isDynamicMode
+                    ? 'Chưa có dữ liệu ảnh AI gần đây của thiết bị này.'
+                    : `Không có đợt chạy nào trong ngày ${selectedDate}.`}
                 </p>
+                {!isDynamicMode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsDynamicMode(true);
+                      setSelectedDate('');
+                    }}
+                    className="mt-3 px-3 py-1.5 text-xs font-bold rounded-xl bg-brand-blue text-white shadow-xs hover:bg-blue-600 transition-all cursor-pointer"
+                  >
+                    Xem đợt chạy mới nhất
+                  </button>
+                )}
               </div>
             ) : (
-              filteredScheduleRuns.map((item, index) => {
-                const isSelected = selectedRun?.scheduleTimeId === item.scheduleTimeId && selectedRun?.occurrenceDate === item.occurrenceDate;
-                const statusInfo = getScheduleStatusInfo(item);
-                const runSeconds = getEffectiveRunSeconds(item);
-                const actionLabel = translateDeviceAction(item.iotActionCode || item.deviceAction);
+              filteredOccurrences.map((item, index) => {
+                // Khóa nhận diện duy nhất theo đặc tả của Backend
+                const occurrenceKey = `${item.scheduleTimeId}_${item.occurrenceDate || index}`;
+                const isSelected =
+                  selectedOccurrence?.scheduleTimeId === item.scheduleTimeId &&
+                  selectedOccurrence?.occurrenceDate === item.occurrenceDate;
+                const statusBadge = getPublishStatusBadge(item.occurrencePublishStatus);
+                const imageCount = item.images?.length || 0;
 
                 return (
                   <button
-                    key={`${item.scheduleTimeId}-${item.occurrenceDate || index}`}
+                    key={occurrenceKey}
                     type="button"
-                    onClick={() => setSelectedRun(item)}
+                    onClick={() => setSelectedOccurrence(item)}
                     className={`w-full text-left p-4 rounded-2xl transition-all duration-300 ease-spring cursor-pointer relative group ${
                       isSelected
                         ? 'bg-gradient-to-br from-brand-blue to-blue-700 text-white shadow-volume-btn ring-1 ring-white/25 scale-[1.01]'
@@ -764,7 +892,7 @@ export default function ShrimpTrayAiImages() {
                         <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-md ${
                           isSelected ? 'bg-white/20 text-white shadow-xs' : 'bg-brand-blue/10 text-brand-blue ring-1 ring-brand-blue/20'
                         }`}>
-                          {formatSlotIndex(item.scheduleIotIndex)}
+                          #{index + 1 + (pageNumber - 1) * 20}
                         </span>
                         <span className={`text-sm font-bold tracking-tight font-mono ${isSelected ? 'text-white' : 'text-text-main'}`}>
                           {item.startTime ? item.startTime.slice(0, 5) : '--:--'} - {item.endTime ? item.endTime.slice(0, 5) : '--:--'}
@@ -774,32 +902,71 @@ export default function ShrimpTrayAiImages() {
                       <span className={`text-[10.5px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1.5 ${
                         isSelected
                           ? 'bg-white/20 text-white backdrop-blur-xs ring-1 ring-white/25'
-                          : statusInfo.badgeClass
+                          : statusBadge.badgeClass
                       }`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white shadow-[0_0_6px_white]' : statusInfo.dotColorClass}`}></span>
-                        {statusInfo.label}
+                        <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white shadow-[0_0_6px_white]' : statusBadge.dotColorClass}`}></span>
+                        {statusBadge.label}
                       </span>
                     </div>
 
                     <div className="flex items-center justify-between text-xs mt-2.5 pt-2 border-t border-current/10">
-                      <span className={isSelected ? 'text-white/85' : 'text-text-muted font-medium'}>
-                        {actionLabel}
+                      <span className={`text-[11px] ${isSelected ? 'text-white/85' : 'text-text-muted font-medium'}`}>
+                        Ngày: <strong className={isSelected ? 'text-white' : 'text-text-main'}>{item.occurrenceDate || '--'}</strong>
                       </span>
-                      <span className={`font-mono text-[11px] ${isSelected ? 'text-white/90' : 'text-slate-500 font-semibold'}`}>
-                        {formatDurationSeconds(runSeconds)}
-                      </span>
+
+                      <div className="flex items-center gap-1.5">
+                        <span className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-md flex items-center gap-1 ${
+                          isSelected
+                            ? 'bg-white/20 text-white'
+                            : imageCount > 0
+                            ? 'bg-purple-50 text-purple-700 ring-1 ring-purple-200/80'
+                            : 'bg-slate-100 text-slate-500'
+                        }`}>
+                          <Images size={12} weight="bold" />
+                          {imageCount} ảnh AI
+                        </span>
+                      </div>
                     </div>
                   </button>
                 );
               })
             )}
           </div>
+
+          {/* Pagination Controls Footer */}
+          {paginationInfo.totalPages > 1 && (
+            <div className="pt-3 border-t border-black/[0.04] mt-2 flex items-center justify-between text-xs shrink-0">
+              <button
+                type="button"
+                disabled={!paginationInfo.hasPreviousPage || pageNumber <= 1 || isLoading}
+                onClick={() => fetchAiOccurrences(pageNumber - 1)}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-black/[0.06] bg-surface-base text-text-main hover:bg-white disabled:opacity-40 disabled:pointer-events-none transition-all cursor-pointer font-medium"
+              >
+                <CaretLeft size={13} weight="bold" />
+                <span>Trước</span>
+              </button>
+
+              <span className="text-[11px] text-text-muted font-mono font-semibold">
+                Trang {pageNumber} / {paginationInfo.totalPages}
+              </span>
+
+              <button
+                type="button"
+                disabled={!paginationInfo.hasNextPage || pageNumber >= paginationInfo.totalPages || isLoading}
+                onClick={() => fetchAiOccurrences(pageNumber + 1)}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-black/[0.06] bg-surface-base text-text-main hover:bg-white disabled:opacity-40 disabled:pointer-events-none transition-all cursor-pointer font-medium"
+              >
+                <span>Sau</span>
+                <CaretRight size={13} weight="bold" />
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Right Column: AI Images Gallery Grid (8 cols on desktop) */}
+        {/* CỘT PHẢI: BỘ SƯU TẬP ẢNH AI CỦA ĐỢT CHẠY ĐANG CHỌN (8 CỘT) */}
         <div className="lg:col-span-8 flex flex-col bg-surface-panel rounded-[2rem] p-5 lg:p-6 shadow-volume-panel ring-1 ring-black/[0.04] h-full min-h-0 overflow-hidden">
 
-          {/* Gallery Header Bar (Sắp xếp 1 dòng tinh gọn) */}
+          {/* Gallery Header Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3.5 border-b border-black/[0.04] mb-4 gap-3">
             <div className="flex flex-col min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
@@ -807,21 +974,21 @@ export default function ShrimpTrayAiImages() {
                 <h2 className="text-sm font-bold text-text-main">
                   Ảnh Nhận Diện AI
                 </h2>
-                {imageUrls.length > 0 && (
+                {currentImages.length > 0 && (
                   <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80">
-                    {imageUrls.length} bức ảnh
+                    {currentImages.length} bức ảnh
                   </span>
                 )}
               </div>
 
-              {selectedRun && (
+              {selectedOccurrence && (
                 <p className="text-[11px] text-text-muted mt-0.5 truncate">
-                  Khung giờ: <span className="font-semibold text-text-main">{selectedRun.startTime?.slice(0, 5)} - {selectedRun.endTime?.slice(0, 5)}</span> ({selectedRun.occurrenceDate || selectedDate}) • {currentDevice ? currentDevice.label : 'Nhá Tôm'} {currentDevice?.pondName ? `(${currentDevice.pondName})` : ''}
+                  Khung giờ: <span className="font-semibold text-text-main">{selectedOccurrence.startTime?.slice(0, 5)} - {selectedOccurrence.endTime?.slice(0, 5)}</span> ({selectedOccurrence.occurrenceDate}) • {currentDevice ? currentDevice.label : 'Nhá Tôm'} {currentDevice?.pondName ? `(${currentDevice.pondName})` : ''}
                 </p>
               )}
             </div>
 
-            {imageUrls.length > 0 && (
+            {currentImages.length > 0 && (
               <div className="flex items-center gap-2 shrink-0">
                 {/* 4 Chế độ xem: 1 Cột, 2 Cột, 3 Cột, 4 Cột */}
                 <div className="flex items-center bg-surface-base rounded-xl p-0.5 ring-1 ring-black/[0.05] shadow-input-inner gap-0.5">
@@ -895,22 +1062,22 @@ export default function ShrimpTrayAiImages() {
                 </div>
                 <h3 className="text-sm font-bold text-text-main">Chưa chọn thiết bị Nhá Tôm</h3>
                 <p className="text-xs text-text-muted max-w-sm mt-1">
-                  Vui lòng chọn thiết bị và lần chạy lịch trình ở thanh bên trái để tải ảnh nhận diện.
+                  Vui lòng chọn thiết bị và đợt chạy lịch trình ở thanh bên trái để xem ảnh nhận diện AI.
                 </p>
               </div>
-            ) : !selectedRun ? (
+            ) : !selectedOccurrence ? (
               <div className="flex flex-col items-center justify-center h-80 text-center px-4">
                 <div className="w-16 h-16 rounded-3xl bg-surface-base ring-1 ring-black/[0.04] flex items-center justify-center text-slate-400 mb-3">
                   <Clock size={32} weight="duotone" />
                 </div>
-                <h3 className="text-sm font-bold text-text-main">Chưa chọn lần chạy lịch trình</h3>
+                <h3 className="text-sm font-bold text-text-main">Chưa chọn đợt chạy</h3>
                 <p className="text-xs text-text-muted max-w-sm mt-1">
-                  Chọn một khung giờ chạy từ danh sách bên trái để xem các bức ảnh AI chụp trong lần chạy đó.
+                  Chọn một khung giờ chạy từ danh sách bên trái để xem các bức ảnh AI tương ứng.
                 </p>
               </div>
-            ) : isLoadingImages ? (
+            ) : isLoading ? (
               <div className={`grid ${imageGridClass} py-1`}>
-                {[1, 2, 3, 4].map(idx => (
+                {[1, 2, 3].map(idx => (
                   <div key={idx} className="flex flex-col bg-surface-base rounded-2xl p-3.5 animate-pulse ring-1 ring-black/[0.04]">
                     <div className="w-full aspect-video bg-slate-200/70 rounded-xl mb-2.5"></div>
                     <div className="h-4 bg-slate-200/70 rounded-lg w-2/3 mb-2"></div>
@@ -918,11 +1085,11 @@ export default function ShrimpTrayAiImages() {
                   </div>
                 ))}
               </div>
-            ) : imageFetchError ? (
+            ) : apiError ? (
               <div className="flex flex-col items-center justify-center h-80 text-center px-4 bg-rose-50/50 rounded-2xl ring-1 ring-rose-200/60 p-6">
                 <WarningCircle size={40} weight="fill" className="text-rose-500 mb-2" />
                 <h3 className="text-sm font-bold text-rose-800">Không thể tải ảnh AI</h3>
-                <p className="text-xs text-rose-600 max-w-md mt-1">{imageFetchError}</p>
+                <p className="text-xs text-rose-600 max-w-md mt-1">{apiError}</p>
                 <div className="mt-4 p-3.5 bg-white rounded-xl text-left text-[11px] text-slate-600 max-w-md ring-1 ring-black/[0.05] flex items-start gap-2.5">
                   <Info size={16} weight="bold" className="text-brand-blue shrink-0 mt-0.5" />
                   <span>
@@ -930,14 +1097,14 @@ export default function ShrimpTrayAiImages() {
                   </span>
                 </div>
               </div>
-            ) : imageUrls.length === 0 ? (
+            ) : currentImages.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-80 text-center px-4">
                 <div className="w-16 h-16 rounded-3xl bg-surface-base ring-1 ring-black/[0.04] flex items-center justify-center text-slate-400 mb-3">
                   <Images size={32} weight="duotone" />
                 </div>
-                <h3 className="text-sm font-bold text-text-main">Chưa có ảnh AI xử lý thành công</h3>
+                <h3 className="text-sm font-bold text-text-main">Khung giờ này không có ảnh AI</h3>
                 <p className="text-xs text-text-muted max-w-sm mt-1">
-                  Lần chạy này không có ảnh lưu lại (có thể do lỗi kết nối camera hoặc lần chạy bị bỏ lỡ).
+                  Đợt chạy này không có ảnh chụp hoặc ảnh chưa được xử lý xong bởi mô-đun AI.
                 </p>
               </div>
             ) : (
@@ -948,9 +1115,9 @@ export default function ShrimpTrayAiImages() {
                     <div className="flex items-start gap-2.5">
                       <WarningCircle size={20} weight="fill" className="text-amber-600 shrink-0 mt-0.5" />
                       <div>
-                        <span className="font-bold text-amber-900">Phát hiện nguyên nhân lỗi xác thực 403 (Lệch Storage Account): </span>
+                        <span className="font-bold text-amber-900">Phát hiện nguyên nhân lỗi xác thực 403 (Lệch tài khoản Azure): </span>
                         <div className="mt-1 text-[11.5px] text-amber-800 leading-relaxed">
-                          Ảnh AI lưu tại tài khoản <code className="font-mono font-bold text-amber-900 bg-amber-200/70 px-1.5 py-0.5 rounded ring-1 ring-amber-400/30">{detectedAccountMismatch.urlAccount}</code> (DEV), nhưng khóa ký hiện tại đang dùng cho tài khoản <code className="font-mono font-bold text-amber-900 bg-amber-200/70 px-1.5 py-0.5 rounded ring-1 ring-amber-400/30">{detectedAccountMismatch.keyAccount}</code> (STAGING).
+                          Ảnh AI lưu tại tài khoản <code className="font-mono font-bold text-amber-900 bg-amber-200/70 px-1.5 py-0.5 rounded ring-1 ring-amber-400/30">{detectedAccountMismatch.urlAccount}</code>, nhưng khóa ký hiện tại đang dùng cho tài khoản <code className="font-mono font-bold text-amber-900 bg-amber-200/70 px-1.5 py-0.5 rounded ring-1 ring-amber-400/30">{detectedAccountMismatch.keyAccount}</code>.
                         </div>
                       </div>
                     </div>
@@ -969,144 +1136,172 @@ export default function ShrimpTrayAiImages() {
                   </div>
                 )}
 
+                {/* Grid Ảnh AI - Sắp xếp chuẩn theo captureIndex 1 -> 2 -> 3 */}
                 <div className={`grid ${imageGridClass}`}>
-                {imageUrls.map((url, index) => {
-                  const hasError = failedImageUrls.has(url);
-                  const mismatch = checkStorageAccountMismatch(url, sasToken);
-                  const signedUrl = appendSasToken(url, sasToken);
-                  const fileName = url.split('/').pop() || `image_${index + 1}.jpg`;
+                  {currentImages.map((img, index) => {
+                    const url = img.processedImageUrl;
+                    const hasError = failedImageUrls.has(url);
+                    const mismatch = checkStorageAccountMismatch(url, sasToken);
+                    const signedUrl = appendSasToken(url, sasToken);
+                    const fileName = url ? url.split('/').pop() || `anh_ai_${img.captureIndex}.jpg` : `anh_ai_${index + 1}.jpg`;
+                    const captureIdx = img.captureIndex || (index + 1);
 
-                  return (
-                    <div
-                      key={url || index}
-                      className="group bg-surface-base hover:bg-white rounded-2xl p-3.5 ring-1 ring-black/[0.04] hover:ring-brand-blue/30 shadow-sm hover:shadow-volume-panel transition-all duration-500 ease-spring flex flex-col cursor-pointer"
-                      onClick={() => {
-                        setLightboxIndex(index);
-                        setLightboxZoom(1);
-                        setLightboxRotation(0);
-                      }}
-                    >
-                      {/* Image Container Frame: Tỉ lệ chuẩn 16:9 (aspect-video) khớp chính xác hình dạng ảnh camera */}
-                      <div className="relative w-full aspect-video bg-slate-950 rounded-xl overflow-hidden mb-2.5 ring-1 ring-black/10 shadow-inner flex items-center justify-center">
-                        {hasError ? (
-                          <div className="flex flex-col items-center justify-center text-center p-3 text-white/90">
-                            <WarningCircle size={28} weight="fill" className="text-amber-400 mb-1" />
-                            <span className="text-xs font-bold text-amber-200">
-                              {mismatch.isMismatch ? 'Lỗi xác thực 403 (Lệch tài khoản)' : 'Lỗi tải ảnh'}
-                            </span>
-                            <span className="text-[10px] text-white/65 mt-0.5 max-w-[190px] leading-tight">
-                              {mismatch.isMismatch ? (
-                                <>Ảnh: <code className="text-amber-300 font-mono font-bold">{mismatch.urlAccount}</code> • Cần khóa Dev</>
-                              ) : (
-                                'Container private / Cần khóa SAS'
-                              )}
-                            </span>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setIsFilterExpanded(true);
-                                setTimeout(() => {
-                                  const sasInput = document.querySelector('input[placeholder*="Dán ConnectionString"]') as HTMLInputElement;
-                                  if (sasInput) sasInput.focus();
-                                }, 250);
+                    return (
+                      <div
+                        key={img.documentId || url || index}
+                        className="group bg-surface-base hover:bg-white rounded-2xl p-3.5 ring-1 ring-black/[0.04] hover:ring-brand-blue/30 shadow-sm hover:shadow-volume-panel transition-all duration-500 ease-spring flex flex-col cursor-pointer"
+                        onClick={() => {
+                          setLightboxIndex(index);
+                          setLightboxZoom(1);
+                          setLightboxRotation(0);
+                        }}
+                      >
+                        {/* Khung ảnh tỷ lệ 16:9 */}
+                        <div className="relative w-full aspect-video bg-slate-950 rounded-xl overflow-hidden mb-2.5 ring-1 ring-black/10 shadow-inner flex items-center justify-center">
+                          {hasError ? (
+                            <div className="flex flex-col items-center justify-center text-center p-3 text-white/90">
+                              <WarningCircle size={28} weight="fill" className="text-amber-400 mb-1" />
+                              <span className="text-xs font-bold text-amber-200">
+                                {mismatch.isMismatch ? 'Lỗi xác thực 403 (Lệch tài khoản)' : 'Lỗi tải ảnh'}
+                              </span>
+                              <span className="text-[10px] text-white/65 mt-0.5 max-w-[190px] leading-tight">
+                                {mismatch.isMismatch ? (
+                                  <>Ảnh: <code className="text-amber-300 font-mono font-bold">{mismatch.urlAccount}</code> • Cần khóa Dev</>
+                                ) : (
+                                  'Container private / Cần khóa SAS'
+                                )}
+                              </span>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setIsFilterExpanded(true);
+                                  setTimeout(() => {
+                                    const sasInput = document.querySelector('input[placeholder*="Dán ConnectionString"]') as HTMLInputElement;
+                                    if (sasInput) sasInput.focus();
+                                  }, 250);
+                                }}
+                                className="mt-2 px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-[10px] font-semibold text-white transition-all cursor-pointer shadow-xs active:scale-95"
+                              >
+                                {mismatch.isMismatch ? `Nhập khóa ${mismatch.urlAccount}` : 'Nhập khóa SAS'}
+                              </button>
+                            </div>
+                          ) : (
+                            <img
+                              src={signedUrl}
+                              alt={`Ảnh AI nhận diện #${captureIdx}`}
+                              loading="lazy"
+                              onError={() => {
+                                setFailedImageUrls(prev => new Set(prev).add(url));
                               }}
-                              className="mt-2 px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-[10px] font-semibold text-white transition-all cursor-pointer shadow-xs active:scale-95"
-                            >
-                              {mismatch.isMismatch ? `Nhập khóa ${mismatch.urlAccount}` : 'Nhập khóa SAS'}
-                            </button>
+                              className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-spring cursor-pointer"
+                            />
+                          )}
+
+                          {/* Huy hiệu thứ tự chụp captureIndex */}
+                          <div className="absolute top-2.5 left-2.5 z-10">
+                            <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-black/70 backdrop-blur-md text-white ring-1 ring-white/20 shadow-xs flex items-center gap-1">
+                              <Hash size={11} weight="bold" />
+                              Ảnh #{captureIdx}
+                            </span>
                           </div>
-                        ) : (
-                          <img
-                            src={signedUrl}
-                            alt={`Ảnh AI nhận diện #${index + 1}`}
-                            loading="lazy"
-                            onError={() => {
-                              setFailedImageUrls(prev => new Set(prev).add(url));
-                            }}
-                            className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-spring cursor-pointer"
-                          />
-                        )}
 
-                        {/* Top Badges */}
-                        <div className="absolute top-2.5 left-2.5 z-10">
-                          <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-black/70 backdrop-blur-md text-white ring-1 ring-white/20 shadow-xs">
-                            #{index + 1}
-                          </span>
+                          {/* Huy hiệu AI Processed */}
+                          <div className="absolute top-2.5 right-2.5 z-10">
+                            <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-500/90 backdrop-blur-md text-white flex items-center gap-1 shadow-xs ring-1 ring-white/20">
+                              <Sparkle size={11} weight="fill" />
+                              AI Processed
+                            </span>
+                          </div>
+
+                          {/* Center Hover Overlay */}
+                          {!hasError && (
+                            <div className="absolute inset-0 bg-black/30 backdrop-blur-[1.5px] opacity-0 group-hover:opacity-100 transition-opacity duration-300 ease-spring flex items-center justify-center cursor-pointer z-10">
+                              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/95 text-slate-900 font-bold text-xs shadow-volume-panel backdrop-blur-md scale-95 group-hover:scale-100 transition-transform duration-300 ease-spring ring-1 ring-black/5">
+                                <MagnifyingGlassPlus size={15} weight="bold" className="text-brand-blue" />
+                                <span>Phóng to toàn màn hình</span>
+                              </div>
+                            </div>
+                          )}
                         </div>
 
-                        <div className="absolute top-2.5 right-2.5 z-10">
-                          <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-500/90 backdrop-blur-md text-white flex items-center gap-1 shadow-xs ring-1 ring-white/20">
-                            <Sparkle size={11} weight="fill" />
-                            AI Processed
-                          </span>
-                        </div>
+                        {/* Thẻ thông tin phía dưới */}
+                        <div className="flex flex-col gap-1 pt-1 px-0.5">
+                          <div className="flex items-center justify-between">
+                            {/* Thời gian chụp capturedAt */}
+                            <div className="flex items-center gap-1.5 text-xs text-text-muted">
+                              <Clock size={13} weight="bold" className="text-brand-blue" />
+                              <span className="font-mono font-medium text-text-main text-[11px]">
+                                {formatCapturedAt(img.capturedAt)}
+                              </span>
+                            </div>
 
-                        {/* Center Hover Overlay Pill */}
-                        {!hasError && (
-                          <div className="absolute inset-0 bg-black/30 backdrop-blur-[1.5px] opacity-0 group-hover:opacity-100 transition-opacity duration-300 ease-spring flex items-center justify-center cursor-pointer z-10">
-                            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/95 text-slate-900 font-bold text-xs shadow-volume-panel backdrop-blur-md scale-95 group-hover:scale-100 transition-transform duration-300 ease-spring ring-1 ring-black/5">
-                              <MagnifyingGlassPlus size={15} weight="bold" className="text-brand-blue" />
-                              <span>Phóng to toàn màn hình</span>
+                            {/* Nút tác vụ ảnh */}
+                            <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                              <a
+                                href={signedUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-brand-blue hover:bg-surface-input ring-1 ring-transparent hover:ring-black/5 transition-all duration-200 cursor-pointer"
+                                title="Mở ảnh trong tab mới"
+                              >
+                                <ArrowSquareOut size={15} weight="bold" />
+                              </a>
+                              <a
+                                href={signedUrl}
+                                download={fileName}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-brand-blue hover:bg-surface-input ring-1 ring-transparent hover:ring-black/5 transition-all duration-200 cursor-pointer"
+                                title="Tải ảnh về máy"
+                              >
+                                <DownloadSimple size={15} weight="bold" />
+                              </a>
                             </div>
                           </div>
-                        )}
-                      </div>
 
-                      {/* Card Bottom Meta Bar */}
-                      <div className="flex items-center justify-between pt-1 px-0.5">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <div className="w-7 h-7 rounded-lg bg-white ring-1 ring-black/5 flex items-center justify-center text-slate-400 group-hover:text-brand-blue group-hover:ring-brand-blue/20 transition-all shrink-0">
-                            <Images size={15} weight="bold" />
-                          </div>
-                          <span className="text-xs font-mono font-medium text-text-muted truncate max-w-[180px] sm:max-w-xs group-hover:text-text-main transition-colors" title={fileName}>
-                            {fileName}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
-                          <a
-                            href={signedUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="p-2 rounded-xl text-slate-400 hover:text-brand-blue hover:bg-surface-input ring-1 ring-transparent hover:ring-black/5 transition-all duration-200 cursor-pointer"
-                            title="Mở ảnh trong tab mới"
-                          >
-                            <ArrowSquareOut size={16} weight="bold" />
-                          </a>
-                          <a
-                            href={signedUrl}
-                            download={fileName}
-                            className="p-2 rounded-xl text-slate-400 hover:text-brand-blue hover:bg-surface-input ring-1 ring-transparent hover:ring-black/5 transition-all duration-200 cursor-pointer"
-                            title="Tải ảnh về máy"
-                          >
-                            <DownloadSimple size={16} weight="bold" />
-                          </a>
+                          {/* Mã tài liệu Document ID */}
+                          {img.documentId && (
+                            <div className="flex items-center justify-between text-[10.5px] text-text-muted pt-1 border-t border-black/[0.04]">
+                              <span className="truncate max-w-[200px] sm:max-w-xs font-mono" title={img.documentId}>
+                                Doc: {img.documentId}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => handleCopyDocId(img.documentId, e)}
+                                className="p-1 rounded hover:bg-black/5 text-slate-400 hover:text-text-main transition-colors flex items-center gap-1 cursor-pointer"
+                                title="Sao chép mã tài liệu"
+                              >
+                                {copiedDocId === img.documentId ? (
+                                  <Check size={12} weight="bold" className="text-emerald-500" />
+                                ) : (
+                                  <Copy size={12} weight="bold" />
+                                )}
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
+            )}
           </div>
         </div>
 
       </div>
 
-      {/* 5. Fullscreen Lightbox Modal */}
-      {lightboxIndex !== null && imageUrls[lightboxIndex] && createPortal(
+      {/* 4. Fullscreen Lightbox Modal */}
+      {lightboxIndex !== null && currentImages[lightboxIndex] && createPortal(
         <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-2xl flex flex-col animate-in fade-in duration-200">
 
           {/* Lightbox Top Control Bar */}
           <div className="flex items-center justify-between px-6 py-4 bg-black/40 border-b border-white/10 text-white z-20 shrink-0">
             <div className="flex items-center gap-3">
               <span className="text-sm font-bold tracking-wider">
-                Ảnh #{lightboxIndex + 1} / {imageUrls.length}
+                Ảnh #{currentImages[lightboxIndex].captureIndex || (lightboxIndex + 1)} / {currentImages.length}
               </span>
               <span className="text-white/30">•</span>
               <span className="text-xs font-mono text-white/70 truncate max-w-sm hidden sm:inline">
-                {imageUrls[lightboxIndex].split('/').pop()}
+                Chụp lúc: {formatCapturedAt(currentImages[lightboxIndex].capturedAt)}
               </span>
             </div>
 
@@ -1149,8 +1344,8 @@ export default function ShrimpTrayAiImages() {
 
               {/* Download */}
               <a
-                href={appendSasToken(imageUrls[lightboxIndex], sasToken)}
-                download={`mebieco-shrimp-ai-${lightboxIndex + 1}.jpg`}
+                href={appendSasToken(currentImages[lightboxIndex].processedImageUrl, sasToken)}
+                download={`mebieco-shrimp-ai-${currentImages[lightboxIndex].captureIndex || (lightboxIndex + 1)}.jpg`}
                 className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-all cursor-pointer"
                 title="Tải ảnh"
               >
@@ -1159,7 +1354,7 @@ export default function ShrimpTrayAiImages() {
 
               {/* Open in new tab */}
               <a
-                href={appendSasToken(imageUrls[lightboxIndex], sasToken)}
+                href={appendSasToken(currentImages[lightboxIndex].processedImageUrl, sasToken)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-all cursor-pointer"
@@ -1182,10 +1377,10 @@ export default function ShrimpTrayAiImages() {
           {/* Lightbox Main Image Stage */}
           <div className="flex-1 relative flex items-center justify-center p-6 overflow-hidden select-none">
             {/* Prev Button */}
-            {imageUrls.length > 1 && (
+            {currentImages.length > 1 && (
               <button
                 onClick={() => {
-                  setLightboxIndex(prev => (prev !== null && prev > 0 ? prev - 1 : imageUrls.length - 1));
+                  setLightboxIndex(prev => (prev !== null && prev > 0 ? prev - 1 : currentImages.length - 1));
                   setLightboxZoom(1);
                   setLightboxRotation(0);
                 }}
@@ -1199,8 +1394,8 @@ export default function ShrimpTrayAiImages() {
             {/* Image display */}
             <div className="max-w-full max-h-full flex items-center justify-center transition-transform duration-300">
               <img
-                src={appendSasToken(imageUrls[lightboxIndex], sasToken)}
-                alt={`Ảnh AI phóng to #${lightboxIndex + 1}`}
+                src={appendSasToken(currentImages[lightboxIndex].processedImageUrl, sasToken)}
+                alt={`Ảnh AI phóng to #${currentImages[lightboxIndex].captureIndex || (lightboxIndex + 1)}`}
                 style={{
                   transform: `scale(${lightboxZoom}) rotate(${lightboxRotation}deg)`,
                   maxHeight: 'calc(100vh - 180px)',
@@ -1211,10 +1406,10 @@ export default function ShrimpTrayAiImages() {
             </div>
 
             {/* Next Button */}
-            {imageUrls.length > 1 && (
+            {currentImages.length > 1 && (
               <button
                 onClick={() => {
-                  setLightboxIndex(prev => (prev !== null && prev < imageUrls.length - 1 ? prev + 1 : 0));
+                  setLightboxIndex(prev => (prev !== null && prev < currentImages.length - 1 ? prev + 1 : 0));
                   setLightboxZoom(1);
                   setLightboxRotation(0);
                 }}
@@ -1227,15 +1422,15 @@ export default function ShrimpTrayAiImages() {
           </div>
 
           {/* Lightbox Bottom Thumbnail Filmstrip */}
-          {imageUrls.length > 1 && (
+          {currentImages.length > 1 && (
             <div className="h-20 bg-black/50 border-t border-white/10 px-6 py-2 flex items-center justify-center gap-2 overflow-x-auto no-scrollbar z-20 shrink-0">
-              {imageUrls.map((url, idx) => {
+              {currentImages.map((img, idx) => {
                 const isCurrent = idx === lightboxIndex;
-                const thumbSigned = appendSasToken(url, sasToken);
+                const thumbSigned = appendSasToken(img.processedImageUrl, sasToken);
 
                 return (
                   <button
-                    key={idx}
+                    key={img.documentId || idx}
                     onClick={() => {
                       setLightboxIndex(idx);
                       setLightboxZoom(1);
@@ -1247,7 +1442,7 @@ export default function ShrimpTrayAiImages() {
                         : 'opacity-50 hover:opacity-80 ring-1 ring-white/20'
                     }`}
                   >
-                    <img src={thumbSigned} alt={`Thumb #${idx + 1}`} className="w-full h-full object-cover" />
+                    <img src={thumbSigned} alt={`Thumb #${img.captureIndex || (idx + 1)}`} className="w-full h-full object-cover" />
                   </button>
                 );
               })}

@@ -1,6 +1,7 @@
 import axiosClient from './axiosClient';
 import type {
   GetShrimpTrayAiImagesParams,
+  ShrimpTrayAiImagesData,
   AiInferenceDetail
 } from '../types/shrimpTray';
 
@@ -11,12 +12,21 @@ export const shrimpTrayApi = {
    */
   getAiImages: async (
     shrimpTrayId: string,
-    params: GetShrimpTrayAiImagesParams
-  ): Promise<string[]> => {
-    const cleanParams: Record<string, any> = {
-      scheduleTimeId: params.scheduleTimeId,
-      occurrenceDate: params.occurrenceDate
-    };
+    params: GetShrimpTrayAiImagesParams = {}
+  ): Promise<ShrimpTrayAiImagesData> => {
+    const cleanParams: Record<string, any> = {};
+
+    if (params.page !== undefined && params.page !== null) cleanParams.page = params.page;
+    if (params.pageSize !== undefined && params.pageSize !== null) cleanParams.pageSize = params.pageSize;
+
+    // BE quy định: Nếu dùng filter ngày thì phải truyền đủ cả hai (fromDate và toDate)
+    if (params.fromDate && params.toDate) {
+      cleanParams.fromDate = params.fromDate;
+      cleanParams.toDate = params.toDate;
+    }
+
+    if (params.scheduleTimeId) cleanParams.scheduleTimeId = params.scheduleTimeId;
+    if (params.occurrenceDate) cleanParams.occurrenceDate = params.occurrenceDate;
 
     const response = await axiosClient.get(
       `/api/v1/device/${shrimpTrayId}/shrimp-tray/ai-images`,
@@ -26,18 +36,19 @@ export const shrimpTrayApi = {
       }
     ) as any;
 
-    // Backend có thể trả về object { processedImageUrls: string[] } hoặc mảng trực tiếp
-    if (response && Array.isArray(response.processedImageUrls)) {
-      return response.processedImageUrls;
-    }
-    if (Array.isArray(response)) {
-      return response;
-    }
-    if (response && response.data && Array.isArray(response.data.processedImageUrls)) {
-      return response.data.processedImageUrls;
-    }
+    // axiosClient unwraps response.data if apiResponse.data is present
+    const data = response?.data !== undefined && response?.items === undefined ? response.data : response;
 
-    return [];
+    return {
+      items: Array.isArray(data?.items) ? data.items : [],
+      pageNumber: data?.pageNumber ?? (cleanParams.page || 1),
+      pageSize: data?.pageSize ?? (cleanParams.pageSize || 20),
+      totalCount: data?.totalCount ?? (Array.isArray(data?.items) ? data.items.length : 0),
+      totalPages: data?.totalPages ?? 1,
+      hasPreviousPage: Boolean(data?.hasPreviousPage),
+      hasNextPage: Boolean(data?.hasNextPage),
+      processedImageUrls: Array.isArray(data?.processedImageUrls) ? data.processedImageUrls : []
+    };
   },
 
   /**

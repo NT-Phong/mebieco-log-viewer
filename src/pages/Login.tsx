@@ -1,5 +1,5 @@
 import { ArrowRight, WarningCircle, CaretLeft } from "@phosphor-icons/react";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { authApi } from "../api/authApi";
@@ -21,7 +21,42 @@ export default function Login({ onLogin }: LoginProps) {
   const [countdown, setCountdown] = useState(0);
   
   const containerRef = useRef<HTMLDivElement>(null);
+  const phoneInputRef = useRef<HTMLInputElement>(null);
   const otpRefs = [useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null)];
+
+  // Tự động focus vào ô tương ứng khi chuyển đổi bước
+  useEffect(() => {
+    if (step === 1) {
+      const timer = setTimeout(() => phoneInputRef.current?.focus(), 80);
+      return () => clearTimeout(timer);
+    } else if (step === 2) {
+      const timer = setTimeout(() => otpRefs[0].current?.focus(), 80);
+      return () => clearTimeout(timer);
+    }
+  }, [step]);
+
+  // Định dạng số điện thoại chuẩn Việt Nam (4-3-3): 09xx xxx xxx, tối đa 10 chữ số
+  const formatPhoneNumber = (value: string) => {
+    let digits = value.replace(/\D/g, "");
+    if (digits.startsWith("84") && digits.length > 9) {
+      digits = "0" + digits.slice(2);
+    }
+    const raw = digits.slice(0, 10);
+    
+    if (raw.length <= 4) {
+      return raw;
+    }
+    if (raw.length <= 7) {
+      return `${raw.slice(0, 4)} ${raw.slice(4)}`;
+    }
+    return `${raw.slice(0, 4)} ${raw.slice(4, 7)} ${raw.slice(7, 10)}`;
+  };
+
+  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const formatted = formatPhoneNumber(e.target.value);
+    setPhone(formatted);
+    setError(null);
+  };
 
   useGSAP(() => {
     const tl = gsap.timeline();
@@ -38,14 +73,25 @@ export default function Login({ onLogin }: LoginProps) {
     gsap.fromTo(".login-panel", { x: -4 }, { x: 4, duration: 0.1, yoyo: true, repeat: 3, ease: "power1.inOut", onComplete: () => gsap.set(".login-panel", {x: 0}) });
   };
 
-  const handleRequestOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!phone) return;
+  const handleRequestOtp = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const rawPhone = phone.replace(/\s+/g, "");
+    if (!rawPhone) {
+      setError("Vui lòng nhập số điện thoại.");
+      shake();
+      return;
+    }
+    if (rawPhone.length < 10) {
+      setError("Số điện thoại phải bao gồm đủ 10 chữ số.");
+      shake();
+      return;
+    }
+    if (loading) return;
     setLoading(true);
     setError(null);
     
     try {
-      const res = await authApi.requestOtp(phone);
+      const res = await authApi.requestOtp(rawPhone);
       setStep(2);
       
       if (res && res.expiresInSeconds) {
@@ -70,15 +116,22 @@ export default function Login({ onLogin }: LoginProps) {
     }
   };
 
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const otpCode = otp.join("");
-    if (otpCode.length < 4) return;
+  const handlePhoneKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleRequestOtp();
+    }
+  };
+
+  const triggerVerify = async (codeToVerify?: string) => {
+    const otpCode = codeToVerify || otp.join("");
+    if (otpCode.length < 4 || loading) return;
     setLoading(true);
     setError(null);
     
     try {
-      const data = await authApi.loginWithOtp(phone, otpCode);
+      const rawPhone = phone.replace(/\s+/g, "");
+      const data = await authApi.loginWithOtp(rawPhone, otpCode);
       const token = data?.accessToken; 
       const refreshToken = data?.refreshToken;
 
@@ -104,6 +157,11 @@ export default function Login({ onLogin }: LoginProps) {
     }
   };
 
+  const handleVerifyOtp = (e: React.FormEvent) => {
+    e.preventDefault();
+    triggerVerify();
+  };
+
   const handleOtpChange = (index: number, value: string) => {
     if (value && !/^\d+$/.test(value)) return;
     const newOtp = [...otp];
@@ -114,11 +172,61 @@ export default function Login({ onLogin }: LoginProps) {
       otpRefs[index + 1].current?.focus();
     }
     setError(null);
+
+    // Tự động kích hoạt xác thực khi nhập đủ 4 chữ số
+    const combined = newOtp.join("");
+    if (combined.length === 4) {
+      setTimeout(() => {
+        triggerVerify(combined);
+      }, 150);
+    }
   };
 
-  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent) => {
-    if (e.key === "Backspace" && !otp[index] && index > 0) {
+  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Backspace") {
+      if (!otp[index] && index > 0) {
+        otpRefs[index - 1].current?.focus();
+      }
+    } else if (e.key === "ArrowLeft" && index > 0) {
+      e.preventDefault();
       otpRefs[index - 1].current?.focus();
+    } else if (e.key === "ArrowRight" && index < 3) {
+      e.preventDefault();
+      otpRefs[index + 1].current?.focus();
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const otpCode = otp.join("");
+      if (otpCode.length === 4) {
+        triggerVerify(otpCode);
+      } else {
+        setError("Vui lòng nhập đủ 4 chữ số mã OTP.");
+        shake();
+      }
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      setStep(1);
+    }
+  };
+
+  const handleOtpPaste = (e: React.ClipboardEvent) => {
+    e.preventDefault();
+    const pastedData = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 4);
+    if (!pastedData) return;
+
+    const newOtp = ["", "", "", ""];
+    for (let i = 0; i < 4; i++) {
+      newOtp[i] = pastedData[i] || "";
+    }
+    setOtp(newOtp);
+    setError(null);
+
+    const nextIndex = Math.min(pastedData.length, 3);
+    otpRefs[nextIndex].current?.focus();
+
+    if (pastedData.length === 4) {
+      setTimeout(() => {
+        triggerVerify(pastedData);
+      }, 150);
     }
   };
 
@@ -193,9 +301,13 @@ export default function Login({ onLogin }: LoginProps) {
                     </label>
                     <input 
                       id="phone"
+                      ref={phoneInputRef}
                       type="tel" 
+                      inputMode="numeric"
+                      maxLength={12}
                       value={phone}
-                      onChange={(e) => {setPhone(e.target.value); setError(null)}}
+                      onChange={handlePhoneChange}
+                      onKeyDown={handlePhoneKeyDown}
                       placeholder="09xx xxx xxx"
                       className="w-full px-4 py-3.5 bg-[#FAFAFA] border border-transparent shadow-[inset_0_2px_4px_rgba(0,0,0,0.02)] ring-1 ring-inset ring-black/5 rounded-xl text-text-main text-lg font-bold tracking-wider placeholder:text-black/30 placeholder:font-medium placeholder:tracking-normal focus:outline-none focus:bg-white focus:ring-2 focus:ring-brand-blue/30 focus:shadow-md transition-all duration-300 ease-out"
                     />
@@ -210,12 +322,17 @@ export default function Login({ onLogin }: LoginProps) {
 
                   <button
                     type="submit"
-                    disabled={loading || !phone}
+                    disabled={loading || phone.replace(/\s+/g, "").length < 10}
                     className={`w-full bg-brand-blue hover:bg-brand-blue/90 text-white font-semibold py-3.5 px-4 rounded-xl shadow-volume-btn hover:shadow-volume-btn-hover active:shadow-volume-btn-active transition-all duration-300 flex items-center justify-center gap-2 group mt-2
-                      ${(loading || !phone) ? 'opacity-70 cursor-not-allowed' : ''}
+                      ${(loading || phone.replace(/\s+/g, "").length < 10) ? 'opacity-70 cursor-not-allowed' : ''}
                     `}
                   >
-                    {loading ? 'Đang gửi mã...' : 'Nhận mã OTP'}
+                    <span>{loading ? 'Đang gửi mã...' : 'Nhận mã OTP'}</span>
+                    {!loading && phone.replace(/\s+/g, "").length === 10 && (
+                      <span className="hidden sm:inline-flex items-center text-[10px] font-mono font-bold tracking-wider px-1.5 py-0.5 rounded bg-white/20 text-white border border-white/20">
+                        ↵ Enter
+                      </span>
+                    )}
                     {!loading && <ArrowRight size={18} weight="bold" className="group-hover:translate-x-1 transition-transform" />}
                   </button>
                 </form>
@@ -230,8 +347,14 @@ export default function Login({ onLogin }: LoginProps) {
                   MEBIECO<span className="text-brand-blue font-medium">LOGS</span>
                 </div>
 
-                <button onClick={() => setStep(1)} className="flex items-center gap-1 text-sm font-medium text-text-muted hover:text-brand-blue transition-colors mb-6 -ml-2 p-2">
-                  <CaretLeft size={16} weight="bold" /> Quay lại
+                <button 
+                  type="button"
+                  onClick={() => setStep(1)} 
+                  className="flex items-center gap-1.5 text-sm font-medium text-text-muted hover:text-brand-blue transition-colors mb-6 -ml-2 p-2 group"
+                >
+                  <CaretLeft size={16} weight="bold" className="group-hover:-translate-x-0.5 transition-transform" /> 
+                  <span>Quay lại</span>
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/5 text-text-muted border border-black/5">Esc</span>
                 </button>
                 
                 <h2 className="text-2xl font-semibold tracking-[-0.02em] mb-2 text-text-main">Xác thực OTP</h2>
@@ -241,7 +364,7 @@ export default function Login({ onLogin }: LoginProps) {
                 
                 <form onSubmit={handleVerifyOtp} className="flex flex-col gap-6">
                   
-                  <div className="flex justify-between gap-3">
+                  <div className="flex items-center justify-center gap-3 sm:gap-3.5 my-1">
                     {otp.map((digit, index) => (
                       <input
                         key={index}
@@ -254,7 +377,8 @@ export default function Login({ onLogin }: LoginProps) {
                           handleOtpChange(index, e.target.value);
                         }}
                         onKeyDown={(e) => handleOtpKeyDown(index, e)}
-                        className="w-14 h-16 text-center text-2xl font-bold bg-[#FAFAFA] border border-transparent shadow-[inset_0_2px_4px_rgba(0,0,0,0.02)] ring-1 ring-inset ring-black/5 rounded-xl text-text-main focus:outline-none focus:bg-white focus:ring-2 focus:ring-brand-blue/30 focus:shadow-md transition-all duration-300 ease-out"
+                        onPaste={handleOtpPaste}
+                        className="w-14 h-16 text-center text-2xl font-bold bg-[#FAFAFA] border border-transparent shadow-[inset_0_2px_4px_rgba(0,0,0,0.02)] ring-1 ring-inset ring-black/5 rounded-2xl text-text-main focus:outline-none focus:bg-white focus:ring-2 focus:ring-brand-blue/30 focus:shadow-md transition-all duration-300 ease-out"
                       />
                     ))}
                   </div>
@@ -273,7 +397,12 @@ export default function Login({ onLogin }: LoginProps) {
                       ${(loading || otp.join("").length < 4) ? 'opacity-70 cursor-not-allowed' : ''}
                     `}
                   >
-                    {loading ? 'Đang xác thực...' : 'Xác nhận & Đăng nhập'}
+                    <span>{loading ? 'Đang xác thực...' : 'Xác nhận & Đăng nhập'}</span>
+                    {!loading && otp.join("").length === 4 && (
+                      <span className="hidden sm:inline-flex items-center text-[10px] font-mono font-bold tracking-wider px-1.5 py-0.5 rounded bg-white/20 text-white border border-white/20">
+                        ↵ Enter
+                      </span>
+                    )}
                     {!loading && <ArrowRight size={18} weight="bold" className="group-hover:translate-x-1 transition-transform" />}
                   </button>
                   

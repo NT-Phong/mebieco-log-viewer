@@ -1,25 +1,54 @@
 export type ApiServerKey = "local" | "dev" | "staging" | "production" | "custom";
 
-export const API_SERVERS: Record<ApiServerKey, { label: string; url: string }> = {
-  local: {
-    label: "Local",
-    url: "http://localhost:5000",
-  },
-  dev: {
-    label: "Development",
-    url: "https://mebi-mebione-d-backend-api-as-1.azurewebsites.net",
-  },
+export interface ApiServerConfig {
+  label: string;
+  url: string;
+  badge: string;
+  description: string;
+  dotColor: string;
+  badgeClass: string;
+}
+
+export const API_SERVERS: Record<ApiServerKey, ApiServerConfig> = {
   staging: {
     label: "Staging",
     url: "https://mebi-mebione-stg-backend-api-as-1.azurewebsites.net",
+    badge: "STAGING",
+    description: "Môi trường kiểm thử chất lượng",
+    dotColor: "bg-brand-blue shadow-[0_0_8px_rgba(37,99,235,0.4)]",
+    badgeClass: "bg-blue-50 text-brand-blue ring-1 ring-brand-blue/20",
   },
   production: {
     label: "Production",
     url: "https://api.mebieco.com",
+    badge: "CHÍNH THỨC",
+    description: "Hệ thống máy chủ thực tế",
+    dotColor: "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]",
+    badgeClass: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80",
+  },
+  dev: {
+    label: "Development",
+    url: "https://mebi-mebione-d-backend-api-as-1.azurewebsites.net",
+    badge: "DEV",
+    description: "Máy chủ phát triển nội bộ",
+    dotColor: "bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.4)]",
+    badgeClass: "bg-amber-50 text-amber-700 ring-1 ring-amber-200/80",
+  },
+  local: {
+    label: "Local",
+    url: "http://localhost:5000",
+    badge: "LOCAL",
+    description: "Máy chủ cục bộ nhà phát triển",
+    dotColor: "bg-slate-400",
+    badgeClass: "bg-slate-100 text-slate-700 ring-1 ring-slate-200/80",
   },
   custom: {
     label: "Custom",
     url: "",
+    badge: "TÙY CHỈNH",
+    description: "Địa chỉ máy chủ tùy chỉnh cá nhân",
+    dotColor: "bg-violet-500 shadow-[0_0_8px_rgba(139,92,246,0.4)]",
+    badgeClass: "bg-violet-50 text-violet-700 ring-1 ring-violet-200/80",
   },
 };
 

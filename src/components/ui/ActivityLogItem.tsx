@@ -1,6 +1,7 @@
 import { User, Gear, Cpu, CheckCircle, WarningCircle, Broadcast } from "@phosphor-icons/react";
 import { ActionResult } from "../../types/activityLogTypes";
 import type { DeviceActivityLog } from "../../types/activityLogTypes";
+import { parseAndExplainLog } from "../../lib/logTranslationHelper";
 
 interface ActivityLogItemProps {
   log: DeviceActivityLog;
@@ -40,6 +41,9 @@ export default function ActivityLogItem({ log, zoneName, onViewTrace }: Activity
     log.deviceName
   ].filter(p => Boolean(p) && !isUuid(p)).join(" › ");
 
+  const explanation = parseAndExplainLog(log.action, log.actionDetail, Number(log.result), log.errorMessage);
+  const annotation = explanation.vietnameseReason || (explanation.vietnameseTitle !== log.action ? explanation.vietnameseTitle : '');
+
   return (
     <div className="flex flex-col md:flex-row md:items-start gap-4 mb-4 p-4 bg-white rounded-2xl shadow-volume-panel ring-1 ring-black/[0.04] transition-all duration-300 ease-spring hover:shadow-[0_8px_30px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 group">
       
@@ -70,14 +74,21 @@ export default function ActivityLogItem({ log, zoneName, onViewTrace }: Activity
       {/* CỘT PHẢI: NỘI DUNG CHÍNH */}
       <div className="flex-1 min-w-0 md:mt-0.5 flex flex-col justify-between">
         <div>
+          {/* Breadcrumb phân cấp */}
           <div className="mb-1.5">
             <span className="text-[11px] font-semibold text-text-muted/80 tracking-wider truncate block w-full" title={breadcrumb}>
               {breadcrumb}
             </span>
           </div>
 
+          {/* Tiêu đề nguyên bản, chỉ bổ sung chú thích */}
           <h4 className="text-sm font-bold text-text-main mb-1" title={log.action}>
-            {log.action}
+            <span>{log.action}</span>
+            {annotation && (
+              <span className="text-xs font-medium text-slate-500 ml-2">
+                — {annotation}
+              </span>
+            )}
           </h4>
 
           {log.actionDetail && (
@@ -121,3 +132,4 @@ export default function ActivityLogItem({ log, zoneName, onViewTrace }: Activity
     </div>
   );
 }
+

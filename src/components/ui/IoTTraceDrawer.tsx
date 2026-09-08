@@ -22,6 +22,7 @@ import { useGSAP } from '@gsap/react';
 import type { DeviceActivityLog, IoTInteraction } from '../../types/activityLogTypes';
 import { activityLogApi } from '../../api/activityLogApi';
 import { useToast } from '../../contexts/ToastContext';
+import { parseAndExplainLog } from '../../lib/logTranslationHelper';
 
 interface IoTTraceDrawerProps {
   log: DeviceActivityLog | null;
@@ -283,6 +284,8 @@ export const IoTTraceDrawer: React.FC<IoTTraceDrawerProps> = ({
   if (!isOpen || !log) return null;
 
   const currentLog = traceLog || log;
+  const explanation = parseAndExplainLog(currentLog.action, currentLog.actionDetail, Number(currentLog.result), currentLog.errorMessage);
+  const annotation = explanation.vietnameseReason || (explanation.vietnameseTitle !== currentLog.action ? explanation.vietnameseTitle : '');
   const trace = currentLog.ioTInteractionTrace;
   const interactions: IoTInteraction[] = trace?.interactions
     ? [...trace.interactions].sort((a, b) => a.sequence - b.sequence)
@@ -346,9 +349,14 @@ export const IoTTraceDrawer: React.FC<IoTTraceDrawerProps> = ({
                 <h2 className="text-base sm:text-lg font-bold text-text-main tracking-tight font-sans">
                   Chi Tiết Trace IoT
                 </h2>
-                <span className="px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-brand-blue/10 text-brand-blue ring-1 ring-brand-blue/20">
+                <span className="px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-brand-blue/10 text-brand-blue ring-1 ring-brand-blue/20" title={currentLog.action}>
                   {currentLog.action || 'Thao tác'}
                 </span>
+                {annotation && (
+                  <span className="text-xs text-slate-500 font-medium hidden sm:inline-block">
+                    — {annotation}
+                  </span>
+                )}
               </div>
               <p className="text-xs text-text-muted truncate mt-0.5 font-normal flex items-center gap-1.5">
                 <span className="text-slate-700 font-medium">{currentLog.deviceName || 'Thiết bị'}</span>

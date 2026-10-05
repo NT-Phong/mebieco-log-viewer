@@ -51,9 +51,25 @@ axiosClient.interceptors.response.use(
             const apiResponse = error.response.data;
 
             if (error.response.status === 401) {
-                // Ignore if it's the refresh token endpoint itself to prevent infinite loops
-                if (originalRequest && !originalRequest._retry && originalRequest.url !== '/api/v1/auth/refresh-token') {
+                const requestUrl = originalRequest?.url || '';
+                const isAuthEndpoint = 
+                    requestUrl.includes('/auth/login') ||
+                    requestUrl.includes('/auth/complete-initial-password') ||
+                    requestUrl.includes('/auth/refresh-token') ||
+                    requestUrl.includes('/auth/forgot-password');
 
+                // HTTP 401 from login or public auth endpoints is a business error (e.g. wrong password),
+                // it MUST NOT trigger refresh token or redirection.
+                if (isAuthEndpoint) {
+                    if (apiResponse) {
+                        if (apiResponse.message) error.message = apiResponse.message;
+                        (error as any).errorCode = apiResponse.errorCode;
+                        (error as any).validationErrors = apiResponse.validationErrors;
+                    }
+                    return Promise.reject(error);
+                }
+
+                if (originalRequest && !originalRequest._retry) {
                     if (isRefreshing) {
                         return new Promise(function (resolve, reject) {
                             failedQueue.push({ resolve, reject });
@@ -75,25 +91,14 @@ axiosClient.interceptors.response.use(
                             localStorage.removeItem('mebieco_jwt');
                             localStorage.removeItem('mebieco_refresh');
                             if (window.location.pathname !== '/login') {
-                                window.location.pathname = '/login';
+                                window.location.href = '/login';
                             }
                             return reject(error);
                         }
 
-                        const currentJwt = localStorage.getItem('mebieco_jwt');
-
-                        axios.post(`${getApiBaseUrl()}/api/v1/auth/refresh-token`,
-                            {
-                                refreshToken: refreshToken,
-                                accessToken: currentJwt // Include in body as some backends require it here
-                            },
-                            {
-                                headers: {
-                                    // Include in header as [Authorize] might be present on refresh endpoint
-                                    ...(currentJwt ? { Authorization: `Bearer ${currentJwt}` } : {})
-                                }
-                            }
-                        )
+                        axios.post(`${getApiBaseUrl()}/api/v1/auth/refresh-token`, {
+                            refreshToken: refreshToken
+                        })
                             .then(({ data }) => {
                                 const actualData = data?.data !== undefined ? data.data : data;
                                 const newJwt = actualData?.accessToken || actualData?.token;
@@ -116,7 +121,7 @@ axiosClient.interceptors.response.use(
                                 localStorage.removeItem('mebieco_jwt');
                                 localStorage.removeItem('mebieco_refresh');
                                 if (window.location.pathname !== '/login') {
-                                    window.location.pathname = '/login';
+                                    window.location.href = '/login';
                                 }
                                 reject(error);
                             })
@@ -129,7 +134,7 @@ axiosClient.interceptors.response.use(
                     localStorage.removeItem('mebieco_jwt');
                     localStorage.removeItem('mebieco_refresh');
                     if (window.location.pathname !== '/login') {
-                        window.location.pathname = '/login';
+                        window.location.href = '/login';
                     }
                 }
             }
@@ -139,6 +144,12 @@ axiosClient.interceptors.response.use(
                 error.message = apiResponse.message;
             } else if (apiResponse && apiResponse.errors) {
                 error.message = JSON.stringify(apiResponse.errors);
+            }
+            if (apiResponse && apiResponse.errorCode) {
+                (error as any).errorCode = apiResponse.errorCode;
+            }
+            if (apiResponse && apiResponse.validationErrors) {
+                (error as any).validationErrors = apiResponse.validationErrors;
             }
         }
         return Promise.reject(error);

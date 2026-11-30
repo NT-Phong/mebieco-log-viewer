@@ -9,10 +9,19 @@ export interface ApiServerConfig {
   badgeClass: string;
 }
 
+export function normalizeBaseUrl(url: string): string {
+  return url.trim().replace(/\/+$/, "");
+}
+
+function resolveEnvUrl(envValue: string | undefined, fallback: string): string {
+  const trimmed = envValue?.trim();
+  return normalizeBaseUrl(trimmed || fallback);
+}
+
 export const API_SERVERS: Record<ApiServerKey, ApiServerConfig> = {
   staging: {
     label: "Staging",
-    url: "https://mebi-mebione-stg-backend-api-as-1.azurewebsites.net",
+    url: resolveEnvUrl(import.meta.env.VITE_API_STG_URL, "https://acc-api.mebieco.vn"),
     badge: "STAGING",
     description: "Môi trường kiểm thử chất lượng",
     dotColor: "bg-brand-blue shadow-[0_0_8px_rgba(37,99,235,0.4)]",
@@ -20,7 +29,7 @@ export const API_SERVERS: Record<ApiServerKey, ApiServerConfig> = {
   },
   production: {
     label: "Production",
-    url: "https://api.mebieco.com",
+    url: resolveEnvUrl(import.meta.env.VITE_API_PROD_URL, "https://acc-api.mebieco.vn"),
     badge: "CHÍNH THỨC",
     description: "Hệ thống máy chủ thực tế",
     dotColor: "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]",
@@ -28,7 +37,7 @@ export const API_SERVERS: Record<ApiServerKey, ApiServerConfig> = {
   },
   dev: {
     label: "Development",
-    url: "https://mebi-mebione-d-backend-api-as-1.azurewebsites.net",
+    url: resolveEnvUrl(import.meta.env.VITE_API_DEV_URL, "https://dev-api.mebieco.vn"),
     badge: "DEV",
     description: "Máy chủ phát triển nội bộ",
     dotColor: "bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.4)]",
@@ -36,7 +45,7 @@ export const API_SERVERS: Record<ApiServerKey, ApiServerConfig> = {
   },
   local: {
     label: "Local",
-    url: "http://localhost:5000",
+    url: resolveEnvUrl(import.meta.env.VITE_API_LOCAL_URL, "http://localhost:5000"),
     badge: "LOCAL",
     description: "Máy chủ cục bộ nhà phát triển",
     dotColor: "bg-slate-400",
@@ -53,3 +62,8 @@ export const API_SERVERS: Record<ApiServerKey, ApiServerConfig> = {
 };
 
 export const DEFAULT_API_SERVER: ApiServerKey = "dev";
+
+export const FE_DOMAIN_DEFAULT_SERVER: Record<string, ApiServerKey> = {
+  "dev-portal.mebieco.vn": "dev",
+  "portal.mebieco.vn": "production",
+};

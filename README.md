@@ -114,11 +114,16 @@ npm run preview
 
 ## Environment Variables
 
-To run the project locally, copy the example environment file or create a `.env` file in the root directory:
+To run the project locally, copy the example environment file or create a `.env` file in the root directory. These variables override the default URLs in `src/config/apiServers.ts`:
 
 ```env
-VITE_API_BASE_URL=http://localhost:5000  # Replace with actual Azure Backend URL in Staging/Prod
+VITE_API_DEV_URL=https://dev-api.mebieco.vn
+VITE_API_STG_URL=https://acc-api.mebieco.vn
+VITE_API_PROD_URL=https://acc-api.mebieco.vn
+VITE_API_LOCAL_URL=http://localhost:5000
 ```
+
+> **Note:** On first visit (before a user manually switches servers), the app automatically selects the default environment based on the frontend domain (`portal.mebieco.vn` → `production`, `dev-portal.mebieco.vn` / `localhost` → `dev`).
 
 ## Performance & Optimization
 
@@ -129,7 +134,7 @@ VITE_API_BASE_URL=http://localhost:5000  # Replace with actual Azure Backend URL
 ## Deployment
 
 The project builds to a standard static `dist` folder. It is designed for CI/CD deployment to standard hosting platforms (e.g., Azure Static Web Apps, Vercel, or AWS S3).
-1.  Set the correct `VITE_API_BASE_URL` in your deployment environment variables.
+1.  Configure `VITE_API_DEV_URL`, `VITE_API_STG_URL`, and `VITE_API_PROD_URL` in your deployment environment variables if you need to override the defaults.
 2.  Run `npm run build`.
 3.  Deploy the generated `/dist` directory.
 

@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react";
 export interface DropdownOption {
   value: string;
   label: string;
+  sublabel?: string;
 }
 
 interface DropdownProps {
@@ -49,6 +50,11 @@ export default function Dropdown({
       <button 
         type="button"
         onClick={() => setIsOpen(!isOpen)}
+        title={
+          selectedOption
+            ? (selectedOption.sublabel ? `${selectedOption.label} — ${selectedOption.sublabel}` : selectedOption.label)
+            : undefined
+        }
         className={`flex items-center w-full bg-surface-base border border-black/[0.04] rounded-xl px-4 py-2 transition-all duration-300 ease-out outline-none cursor-pointer
           ${isOpen ? 'ring-1 ring-brand-blue/30 bg-white shadow-sm' : 'hover:bg-white hover:shadow-[0_4px_12px_rgba(0,0,0,0.03)] hover:-translate-y-0.5'}
         `}
@@ -71,6 +77,8 @@ export default function Dropdown({
           {options.map((opt) => (
             <button
               key={opt.value}
+              type="button"
+              title={opt.sublabel ? `${opt.label} — ${opt.sublabel}` : opt.label}
               onClick={() => {
                 onChange(opt.value);
                 setIsOpen(false);
@@ -79,7 +87,18 @@ export default function Dropdown({
                 ${value === opt.value ? 'bg-brand-blue/10 text-brand-blue font-bold' : 'text-text-main hover:bg-black/5 hover:text-brand-blue'}
               `}
             >
-              <span className="truncate">{opt.label}</span>
+              <div className="flex flex-col min-w-0 flex-1">
+                <span className="truncate leading-snug">{opt.label}</span>
+                {opt.sublabel && (
+                  <span
+                    className={`text-[11px] font-mono truncate leading-tight mt-0.5 ${
+                      value === opt.value ? 'text-brand-blue/70 font-medium' : 'text-slate-400 font-normal'
+                    }`}
+                  >
+                    {opt.sublabel}
+                  </span>
+                )}
+              </div>
               {value === opt.value && <Check size={14} weight="bold" className="text-brand-blue shrink-0 ml-3" />}
             </button>
           ))}

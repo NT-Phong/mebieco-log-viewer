@@ -219,19 +219,17 @@ export default function ScheduleHistory() {
 
       setIsFetchingHubs(true);
       try {
-        const isUuid = (str?: string) => Boolean(str && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str.trim()));
-        const h = await telemetryApi.getDeviceHubs(zoneFilter, undefined);
+        const { hubs: h } = await telemetryApi.getDeviceHubsWithPonds(zoneFilter, undefined);
         if (Array.isArray(h) && isMounted) {
-          const mapped: DeviceOption[] = h.map((item: any) => {
-            const rawPond = item.pondName || item.PondName || item.pond?.name || item.pondTitle;
-            const pondDisplay = rawPond && !isUuid(rawPond) ? rawPond : undefined;
+          const mapped: DeviceOption[] = h.map((item) => {
+            const trimmedDeviceId = item.deviceId ? item.deviceId.trim() : undefined;
+            const hubDetail = trimmedDeviceId ? `${item.name} • ${trimmedDeviceId}` : item.name;
 
             return {
               value: item.id,
-              label: item.name,
-              serial: item.deviceId ? item.deviceId.trim() : undefined,
+              label: item.pondName || item.name,
+              serial: item.pondName ? hubDetail : trimmedDeviceId,
               zoneName: item.zoneName || undefined,
-              pondName: pondDisplay,
               isOnline: item.isOnline
             };
           });
@@ -607,7 +605,7 @@ export default function ScheduleHistory() {
             {/* 2. Tủ / DeviceHub (Disabled if no Zone selected) - Kéo dài diện tích hiển thị đầy đủ */}
             <div className="w-full sm:w-auto sm:min-w-[280px] lg:min-w-[340px] xl:min-w-[380px] shrink-0">
               <DeviceCombobox
-                label="Tủ:"
+                label="Ao / Tủ:"
                 options={hubs}
                 value={hubFilter}
                 disabled={!zoneFilter || isFetchingHubs}

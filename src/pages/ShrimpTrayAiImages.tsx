@@ -226,14 +226,20 @@ export default function ShrimpTrayAiImages() {
     const fetchHubs = async () => {
       setIsFetchingHubs(true);
       try {
-        const rawHubs = await telemetryApi.getDeviceHubs(zoneFilter || undefined);
+        const { hubs: rawHubs } = await telemetryApi.getDeviceHubsWithPonds(zoneFilter || undefined);
         if (isMounted) {
-          const mapped: DeviceOption[] = (rawHubs || []).map((h: any) => ({
-            value: h.id,
-            label: h.name || 'Hub chưa đặt tên',
-            serial: h.deviceId ? h.deviceId.trim() : undefined,
-            zoneName: h.zone?.name || undefined
-          }));
+          const mapped: DeviceOption[] = (rawHubs || []).map((h) => {
+            const trimmedDeviceId = h.deviceId ? h.deviceId.trim() : undefined;
+            const hubName = h.name || 'Hub chưa đặt tên';
+            const hubDetail = trimmedDeviceId ? `${hubName} • ${trimmedDeviceId}` : hubName;
+
+            return {
+              value: h.id,
+              label: h.pondName || hubName,
+              serial: h.pondName ? hubDetail : trimmedDeviceId,
+              zoneName: h.zone?.name || h.zoneName || undefined
+            };
+          });
           setHubs(mapped);
           if (hubFilter && !mapped.some(h => h.value === hubFilter)) {
             setHubFilter('');
@@ -534,7 +540,7 @@ export default function ShrimpTrayAiImages() {
             {/* 2. Tủ / Hub */}
             <div className="w-full sm:w-auto sm:min-w-[220px] lg:min-w-[250px] shrink-0">
               <DeviceCombobox
-                label="Tủ:"
+                label="Ao / Tủ:"
                 options={hubs}
                 value={hubFilter}
                 disabled={!zoneFilter || isFetchingHubs}

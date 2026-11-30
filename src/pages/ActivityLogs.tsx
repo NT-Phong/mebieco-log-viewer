@@ -32,7 +32,7 @@ export default function ActivityLogs() {
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
   const [isFilterFullyExpanded, setIsFilterFullyExpanded] = useState(false);
   const [zones, setZones] = useState<{ value: string, label: string }[]>([]);
-  const [hubs, setHubs] = useState<{ value: string, label: string }[]>([]);
+  const [hubs, setHubs] = useState<{ value: string; label: string; sublabel?: string }[]>([]);
 
   const zoneNameMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -136,12 +136,23 @@ export default function ActivityLogs() {
     let isMounted = true;
     const fetchHubs = async () => {
       try {
-        const h = await telemetryApi.getDeviceHubs(zoneFilter || undefined, undefined);
+        const { hubs: h } = await telemetryApi.getDeviceHubsWithPonds(zoneFilter || undefined, undefined);
         if (Array.isArray(h) && isMounted) {
-          const mappedHubs = h.map((item: any) => ({
-            value: item.id,
-            label: item.deviceId ? `${item.name} - ${item.deviceId.trim()}` : item.name
-          }));
+          const mappedHubs = h.map((item) => {
+            const trimmedDeviceId =
+              item.deviceId && typeof item.deviceId === 'string' && item.deviceId.trim() !== ''
+                ? item.deviceId.trim()
+                : undefined;
+            const sublabel = item.pondName
+              ? (trimmedDeviceId ? `${item.name} • ${trimmedDeviceId}` : item.name)
+              : trimmedDeviceId;
+
+            return {
+              value: item.id,
+              label: item.pondName || item.name,
+              sublabel
+            };
+          });
           setHubs(mappedHubs);
           
           // Check and reset hubFilter if it's no longer valid in the new list
@@ -241,7 +252,7 @@ export default function ActivityLogs() {
             />
 
             <Dropdown
-              label="Tủ:"
+              label="Ao / Tủ:"
               options={hubs.length > 0 ? [{ value: "", label: "Tất cả" }, ...hubs] : [{ value: hubFilter, label: "Đang tải..." }]}
               value={hubFilter}
               onChange={setHubFilter}

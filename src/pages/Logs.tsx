@@ -164,7 +164,9 @@ export default function Logs() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const [hubs, setHubs] = useState<{ value: string, label: string, deviceId?: string }[]>([]);
+  const [hubs, setHubs] = useState<{ value: string; label: string; sublabel?: string; deviceId?: string; pondName?: string }[]>([]);
+  const [pondNameById, setPondNameById] = useState<Record<string, string>>({});
+  const [hubPondById, setHubPondById] = useState<Record<string, string>>({});
   const [zones, setZones] = useState<{ value: string, label: string }[]>([]);
   const [history, setHistory] = useState<any[]>([]);
   const [newLogIds, setNewLogIds] = useState<string[]>([]);
@@ -212,14 +214,28 @@ export default function Logs() {
 
       setIsFetchingHubs(true);
       try {
-        const data = await telemetryApi.getDeviceHubs(zoneFilter, debouncedKeyword);
+        const { hubs: data, pondNameById: pondMap, hubPondById: hubPondMap } =
+          await telemetryApi.getDeviceHubsWithPonds(zoneFilter, debouncedKeyword);
+        setPondNameById(pondMap);
+        setHubPondById(hubPondMap);
+
         if (Array.isArray(data)) {
-          const mappedHubs = data.map((h: any) => {
-            const hasDeviceId = h.deviceId && typeof h.deviceId === 'string' && h.deviceId.trim() !== '';
+          const mappedHubs = data.map((h) => {
+            const trimmedDeviceId =
+              h.deviceId && typeof h.deviceId === 'string' && h.deviceId.trim() !== ''
+                ? h.deviceId.trim()
+                : undefined;
+            const pondName = h.pondName;
+            const sublabel = pondName
+              ? (trimmedDeviceId ? `${h.name} • ${trimmedDeviceId}` : h.name)
+              : trimmedDeviceId;
+
             return {
               value: h.id,
-              label: hasDeviceId ? `${h.name} - ${h.deviceId.trim()}` : h.name,
-              deviceId: hasDeviceId ? h.deviceId.trim() : undefined
+              label: pondName || h.name,
+              sublabel,
+              deviceId: trimmedDeviceId,
+              pondName
             };
           });
           setHubs(mappedHubs);
@@ -355,6 +371,7 @@ export default function Logs() {
 
           return {
             deviceHubId: row.deviceHubId,
+            pondId: row.pondId,
             iotDeviceId: row.deviceId, // IoT Gateway ID
             hubIotDeviceId: row.hubIotDeviceId,
             hubName: row.deviceHubName ? `${row.deviceHubName} - ${row.hubIotDeviceId || row.deviceId}` : (row.deviceHubId ? (row.hubIotDeviceId || row.deviceId) : "(Không xác định)"),
@@ -513,7 +530,7 @@ export default function Logs() {
             />
 
             <Dropdown
-              label="Tủ:"
+              label="Ao / Tủ:"
               options={hubs.length > 0 ? [{ value: "", label: "Tất cả" }, ...hubs] : [{ value: hubFilter, label: "Đang tải..." }]}
               value={hubFilter}
               onChange={(val) => { setHubFilter(val); setCurrentPage(1); }}
@@ -793,10 +810,16 @@ export default function Logs() {
                           {(() => {
                             const isHub = item.deviceHubId != null;
                             const rawIdentity = isHub ? (item.hubName || item.iotDeviceId) : item.iotDeviceId;
+                            const pondDisplay =
+                              (item.pondId && pondNameById[item.pondId]) ||
+                              (item.deviceHubId && hubPondById[item.deviceHubId]) ||
+                              undefined;
+                            const displayIdentity = isHub && pondDisplay ? pondDisplay : rawIdentity;
+                            const tooltipIdentity = isHub && pondDisplay ? `${pondDisplay} • ${rawIdentity}` : rawIdentity;
                             const identityColorClass = isHub ? 'text-indigo-600 bg-indigo-50/80 ring-indigo-200/60' : 'text-emerald-600 bg-emerald-50/80 ring-emerald-200/60';
                             return (
-                              <span className={`${identityColorClass} font-bold text-[10px] md:text-[11px] px-2.5 py-1 rounded-md ring-1 truncate max-w-full tracking-wide shadow-2xs`} title={rawIdentity}>
-                                {rawIdentity}
+                              <span className={`${identityColorClass} font-bold text-[10px] md:text-[11px] px-2.5 py-1 rounded-md ring-1 truncate max-w-full tracking-wide shadow-2xs`} title={tooltipIdentity}>
+                                {displayIdentity}
                               </span>
                             );
                           })()}
@@ -898,10 +921,16 @@ export default function Logs() {
                         {(() => {
                           const isHub = item.deviceHubId != null;
                           const rawIdentity = isHub ? (item.hubName || item.iotDeviceId) : item.iotDeviceId;
+                          const pondDisplay =
+                            (item.pondId && pondNameById[item.pondId]) ||
+                            (item.deviceHubId && hubPondById[item.deviceHubId]) ||
+                            undefined;
+                          const displayIdentity = isHub && pondDisplay ? pondDisplay : rawIdentity;
+                          const tooltipIdentity = isHub && pondDisplay ? `${pondDisplay} • ${rawIdentity}` : rawIdentity;
                           const identityColorClass = isHub ? 'text-indigo-600 bg-indigo-50/80 ring-indigo-200/60' : 'text-emerald-600 bg-emerald-50/80 ring-emerald-200/60';
                           return (
-                            <div className={`${identityColorClass} font-bold text-[10px] md:text-[11px] px-2.5 py-1 rounded-md ring-1 truncate max-w-full tracking-wide shadow-2xs`} title={rawIdentity}>
-                              {rawIdentity}
+                            <div className={`${identityColorClass} font-bold text-[10px] md:text-[11px] px-2.5 py-1 rounded-md ring-1 truncate max-w-full tracking-wide shadow-2xs`} title={tooltipIdentity}>
+                              {displayIdentity}
                             </div>
                           );
                         })()}
@@ -1052,7 +1081,7 @@ export default function Logs() {
 
               {/* Dropdown 2: Hub */}
               <div className="flex flex-col gap-2">
-                <span className="text-xs font-bold text-text-muted">Tủ thiết bị</span>
+                <span className="text-xs font-bold text-text-muted">Ao / Tủ thiết bị</span>
                 <Dropdown
                   options={hubs.length > 0 ? [{ value: "", label: "Tất cả" }, ...hubs] : [{ value: hubFilter, label: "Đang tải..." }]}
                   value={hubFilter}

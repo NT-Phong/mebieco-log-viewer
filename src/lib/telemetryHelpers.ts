@@ -29,8 +29,8 @@ export function translateTelemetryCode(code: number | null): { label: string, co
       };
     case 103:
       return {
-        label: 'SỬA LỊCH TRÌNH',
-        colorClass: 'bg-cyan-50/80 text-cyan-600 ring-1 ring-cyan-200/60 shadow-2xs font-medium'
+        label: 'NGUỒN ĐIỆN TRẠI',
+        colorClass: 'bg-amber-50/80 text-amber-700 ring-1 ring-amber-200/70 shadow-2xs font-medium'
       };
     case 104:
       return {
@@ -106,7 +106,6 @@ export const TELEMETRY_CODE_OPTIONS: TelemetryCodeOption[] = [
   { value: 301, label: "301 - Định kỳ (Cảm biến)" },
   { value: 101, label: "101 - Điều khiển Bật/Tắt" },
   { value: 102, label: "102 - Tạo lịch trình" },
-  { value: 103, label: "103 - Sửa lịch trình" },
   { value: 104, label: "104 - Xóa lịch trình" },
   { value: 105, label: "105 - Lưu & chạy lịch" },
   { value: 111, label: "111 - Tạm dừng lịch" },
@@ -119,6 +118,19 @@ export const TELEMETRY_CODE_OPTIONS: TelemetryCodeOption[] = [
   { value: 510, label: "510 - Dữ liệu ngoại tuyến (Cảm biến)" },
   { value: 999, label: "999 - Code 999" }
 ];
+
+// Warning cabinets have their own list: some codes mean something else there (e.g. 101 is the bell).
+export const WARNING_CODE_OPTIONS: TelemetryCodeOption[] = [
+  { value: "ALL", label: "Tất cả" },
+  { value: 103, label: "103 - Nguồn điện trại" }
+];
+
+/** Code 103: true = mains on, false = mains off, null = the packet does not say. */
+export function getMains220(packet: any): boolean | null {
+  const data = packet?.Data ?? packet?.data;
+  const value = data?.Mains220 ?? data?.mains220;
+  return typeof value === 'boolean' ? value : null;
+}
 
 export interface SensorOfflineRecord {
   TimeStamp: number; // Unix timestamp in seconds

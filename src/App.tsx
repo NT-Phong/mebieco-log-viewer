@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useState } from "react";
 import MainLayout from "./layouts/MainLayout";
 import Logs from "./pages/Logs";
+import WarningDeviceLogs from "./pages/WarningDeviceLogs";
 import ActivityLogs from "./pages/ActivityLogs";
 import Analytics from "./pages/Analytics";
 import SensorHistory from "./pages/SensorHistory";
@@ -41,6 +42,7 @@ function App() {
           <Route index element={<Navigate to="/logs" replace />} />
           
           <Route path="logs" element={<Logs />} />
+          <Route path="warning-device-logs" element={<WarningDeviceLogs />} />
           <Route path="activity-logs" element={<ActivityLogs />} />
           <Route path="schedule-history" element={<ScheduleHistory />} />
           <Route path="sensor-history" element={<SensorHistory />} />

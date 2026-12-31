@@ -15,6 +15,35 @@ export interface TelemetryParams {
     isValid?: boolean | null;
 }
 
+export interface WarningHistoryParams {
+    zoneId: string;
+    codes: number[];
+    page: number;
+    pageSize: number;
+    orderBy: string;
+    endTime?: string;
+    includeTotalCount?: boolean;
+}
+
+export interface WarningHistoryItem {
+    deviceId: string;
+    deviceHubName: string;
+    hubIotDeviceId: string;
+    code: number | null;
+    isValid: boolean;
+    timestamp: string;
+    receivedAt: string;
+    delayMilliseconds: number;
+    data: any;
+}
+
+export interface WarningHistoryPage {
+    items: WarningHistoryItem[];
+    totalCount: number | null;
+    totalPages: number | null;
+    hasNextPage: boolean;
+}
+
 export interface DeviceHubWithPond {
     id: string;
     name: string;
@@ -113,5 +142,12 @@ export const telemetryApi = {
             paramsSerializer: { indexes: null }
         }) as any;
         return data; // unwrapped
+    },
+    // Only packets of the warning cabinets in the zone; they are not part of getHistory
+    getWarningHistory: async (params: WarningHistoryParams): Promise<WarningHistoryPage> => {
+        return await axiosClient.get('/api/v1/device-hubs/telemetry-history', {
+            params: { ...params, targetType: 'WarningDeviceHub' },
+            paramsSerializer: { indexes: null }
+        });
     }
 };

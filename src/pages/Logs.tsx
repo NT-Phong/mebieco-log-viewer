@@ -969,7 +969,7 @@ export default function Logs() {
                             devices={statusList}
                             statusFilter={statusFilter}
                           />
-                        ) : [101, 102, 103, 104, 105, 111, 112, 501, 502, 507, 999].includes(item.code) ? (
+                        ) : [101, 102, 104, 105, 111, 112, 501, 502, 507, 999].includes(item.code) ? (
                           <div className="text-sm font-medium text-slate-700 bg-slate-50/50 px-4 py-3 rounded-xl ring-1 ring-slate-100 shadow-sm">
                             <div className="text-slate-500 font-bold uppercase tracking-wider text-[10px] mb-2 flex items-center gap-1.5">
                               <ArrowRight size={14} weight="bold" className="text-slate-400" />
